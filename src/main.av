@@ -13,11 +13,11 @@ module Main
         "strings leave as references to arrays of octets on Kompost's heap, and"
         "come in through the module's own __rt_string_from_lm."
     depends [Ast, Value, Num, Decode, Valid, Exec, Kompost, Arr, Mem, Bytes, Link, Rt, Native, Aot]
-    effects [Args.get, Console.print, Console.error, Disk.readBytes, Disk.readBytesAt, Disk.readText]
+    effects [Args.get, Console.print, Console.error, Disk.readBytes, Disk.readBytesAt, Disk.readText, Disk.size, Disk.writeBytes, Disk.appendBytes]
 
 fn main() -> Int
     ? "Runs the file and ends with 0, or 1 after a trap or an error."
-    ! [Args.get, Console.print, Console.error, Disk.readBytes, Disk.readBytesAt, Disk.readText]
+    ! [Args.get, Console.print, Console.error, Disk.readBytes, Disk.readBytesAt, Disk.readText, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match Args.get()
         ["--validate", path] -> report(checkFile(path))
         ["--compile", ..paths] -> report(compileFiles(paths))
@@ -107,7 +107,7 @@ fn compiledOf(path: String) -> Result<Mod, String>
 
 fn runFile(path: String, entry: String, args: List<String>, pargs: List<String>) -> Result<List<Val>, String>
     ? "Reads, decodes, instantiates and runs; pargs are the program's own arguments."
-    ! [Console.print, Disk.readBytes, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytes, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     b = Disk.readBytes(path)?
     m = Decode.decode(Vector.fromList(Bytes.octets(b)))?
     shapes = invalid(Valid.validate(m))?
@@ -259,7 +259,7 @@ verify scriptArgs
 
 fn runFileStore(path: String, entry: String, args: List<String>, pargs: List<String>) -> Result<Ran, String>
     ? "Like runFile, keeping the store the run ends with."
-    ! [Console.print, Disk.readBytes, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytes, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     b = Disk.readBytes(path)?
     m = Decode.decode(Vector.fromList(Bytes.octets(b)))?
     shapes = invalid(Valid.validate(m))?
@@ -276,7 +276,7 @@ fn statsOf(r: Result<Ran, String>) -> Result<List<Val>, String>
 
 fn runStart(ready: Ready, start: Int, pargs: List<String>) -> Result<Store, String>
     ? "Runs the start function when the module has one."
-    ! [Console.print, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match start < 0
         true -> Result.Ok(ready.s)
         false -> startDone(drive(ready.x, Exec.invoke(ready.x, ready.s, start, []), pargs)?)
@@ -327,7 +327,7 @@ record Ran
 
 fn drive(x: Inst, out: Outcome, pargs: List<String>) -> Result<Ran, String>
     ? "Runs the machine to the end, answering each call to the host."
-    ! [Console.print, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match out
         Outcome.Done(vs, s) -> Result.Ok(Ran(vs = vs, s = s))
         Outcome.Trap(e, _) -> Result.Err("trap: {e}")
@@ -336,7 +336,7 @@ fn drive(x: Inst, out: Outcome, pargs: List<String>) -> Result<Ran, String>
 
 fn hosted(x: Inst, fi: Int, args: List<Val>, tail: Bool, mach: Machine, pargs: List<String>) -> Result<Ran, String>
     ? "Answers a call to the host, then resumes the machine with the answer and the store the host left, unpinning what the call pinned. While the host works, the machine holds no store, so the store it works on is the only one and writes stay in place."
-    ! [Console.print, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     pinnedBefore = mach.store.pinned
     heldBefore = mach.store.held
     s = Exec.suspended(mach.store, mach, args)
@@ -346,7 +346,7 @@ fn hosted(x: Inst, fi: Int, args: List<Val>, tail: Bool, mach: Machine, pargs: L
 
 fn host(x: Inst, fi: Int, args: List<Val>, s: Store, pargs: List<String>) -> Result<Ran, String>
     ? "Answers one call to an imported function."
-    ! [Console.print, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match Vector.get(x.fns, fi)
         Option.Some(g) -> match g.mod == "*native"
             true -> nativeCall(x, Result.withDefault(Int.fromString(g.name), -1), fi, args, s)
@@ -386,20 +386,23 @@ verify checksum
 
 fn hostCall(x: Inst, md: String, nm: String, args: List<Val>, s: Store, pargs: List<String>) -> Result<Ran, String>
     ? "The host functions Kompost provides, all from the aver module."
-    ! [Console.print, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match md
         "aver" -> averCall(x, nm, args, s, pargs)
         "spectest" -> Result.Ok(Ran(vs = [], s = s))
         _ -> Result.Err("unsupported import {md}.{nm}")
 
 fn averCall(x: Inst, nm: String, args: List<Val>, s: Store, pargs: List<String>) -> Result<Ran, String>
-    ? "Aver's host imports: console, arguments, and the record/replay group markers, which do nothing when not recording."
-    ! [Console.print, Disk.readBytesAt]
+    ? "Aver's host imports: console, arguments, disk reads, sizes and byte writes, and the record/replay group markers, which do nothing when not recording."
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match nm
         "console_print" -> consolePrint(args, s)
         "args_len" -> Result.Ok(Ran(vs = [Val.I64(List.len(pargs))], s = s))
         "args_get" -> argGet(x, args, s, pargs)
         "disk_read_bytes_at" -> diskRead(x, args, s, pargs)
+        "disk_size" -> diskSize(x, args, s, pargs)
+        "disk_write_bytes" -> diskWrite(x, args, s, pargs, false)
+        "disk_append_bytes" -> diskWrite(x, args, s, pargs, true)
         "record_enter_group" -> Result.Ok(Ran(vs = [], s = s))
         "record_set_branch" -> Result.Ok(Ran(vs = [], s = s))
         "record_exit_group" -> Result.Ok(Ran(vs = [], s = s))
@@ -407,7 +410,7 @@ fn averCall(x: Inst, nm: String, args: List<Val>, s: Store, pargs: List<String>)
 
 fn argGet(x: Inst, args: List<Val>, s: Store, pargs: List<String>) -> Result<Ran, String>
     ? "The program argument at the index asked for, as a guest string."
-    ! [Console.print, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     k = Value.i64(nthVal(args))
     fromHost(x, s, nthText(List.drop(pargs, k)), pargs)
 
@@ -423,12 +426,12 @@ verify nthText
 
 fn fromHost(x: Inst, s: Store, t: String, pargs: List<String>) -> Result<Ran, String>
     ? "A host string made a guest string: its octets are written at address 0 of linear memory, grown if need be, and the module's __rt_string_from_lm wraps them."
-    ! [Console.print, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     viaMemory(x, s, Bytes.octets(String.toUtf8(t)), "__rt_string_from_lm", pargs)
 
 fn viaMemory(x: Inst, s: Store, bs: List<Int>, export: String, pargs: List<String>) -> Result<Ran, String>
     ? "Writes octets at address 0 of linear memory, grown if need be, and calls the module's export that wraps n octets from there into a value."
-    ! [Console.print, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     n = List.len(bs)
     fi = Result.fromOption(Exec.exportFunc(x.m, export), "module has no {export}")?
     s2 = Store.update(s, mem = Exec.writeMem(s.mem, 0, bs), pages = Int.max(s.pages, pagesFor(n)))
@@ -436,32 +439,110 @@ fn viaMemory(x: Inst, s: Store, bs: List<Int>, export: String, pargs: List<Strin
 
 fn diskRead(x: Inst, args: List<Val>, s: Store, pargs: List<String>) -> Result<Ran, String>
     ? "Disk.readBytesAt: the path is a guest string, the offset and length are Aver Ints; the answer is the module's own Result of Bytes, built through its factories."
-    ! [Console.print, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match args
         [Val.Ref(p), off, len, .._] -> diskReadAt(x, textAt(s, p)?, guestInt(s, off)?, guestInt(s, len)?, s, pargs)
         _ -> Result.Err("disk_read_bytes_at: unexpected arguments")
 
 fn diskReadAt(x: Inst, path: String, off: Int, len: Int, s: Store, pargs: List<String>) -> Result<Ran, String>
     ? "Reads and hands the octets, or the error, back to the guest."
-    ! [Console.print, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match Disk.readBytesAt(path, off, len)
         Result.Ok(b) -> bytesViaMemory(x, s, b, pargs)
         Result.Err(e) -> diskErr(x, s, e, pargs)
 
 fn bytesViaMemory(x: Inst, s: Store, b: Bytes, pargs: List<String>) -> Result<Ran, String>
     ? "Octets read from disk handed to the guest: written into linear memory straight from the Bytes, then wrapped by the module's Result factory."
-    ! [Console.print, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     n = Bytes.len(b)
     fi = Result.fromOption(Exec.exportFunc(x.m, "__rt_result_bytes_string_ok_from_lm"), "module has no __rt_result_bytes_string_ok_from_lm")?
     s2 = Store.update(s, mem = Mem.writeBytes(s.mem, 0, b), pages = Int.max(s.pages, pagesFor(n)))
     drive(x, Exec.invoke(x, s2, fi, [Val.I32(n)]), pargs)
 
 fn diskErr(x: Inst, s: Store, e: String, pargs: List<String>) -> Result<Ran, String>
-    ? "The guest's Result.Err of a host message."
-    ! [Console.print, Disk.readBytesAt]
+    ? "The guest's Result.Err of a host message, for a byte read."
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
+    hostErr(x, s, e, "__rt_result_bytes_string_err", pargs)
+
+fn hostErr(x: Inst, s: Store, e: String, factory: String, pargs: List<String>) -> Result<Ran, String>
+    ? "A host message made a guest string and wrapped by the module's Err factory of the Result type the import answers with."
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     r = fromHost(x, s, e, pargs)?
-    fi = Result.fromOption(Exec.exportFunc(x.m, "__rt_result_bytes_string_err"), "module has no __rt_result_bytes_string_err")?
-    drive(x, Exec.invoke(x, r.s, fi, r.vs), pargs)
+    callExport(x, r.s, factory, r.vs, pargs)
+
+fn callExport(x: Inst, s: Store, name: String, args: List<Val>, pargs: List<String>) -> Result<Ran, String>
+    ? "Runs one of the module's own exports, a factory of the runtime, to its results."
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
+    fi = Result.fromOption(Exec.exportFunc(x.m, name), "module has no {name}")?
+    drive(x, Exec.invoke(x, s, fi, args), pargs)
+
+fn diskSize(x: Inst, args: List<Val>, s: Store, pargs: List<String>) -> Result<Ran, String>
+    ? "Disk.size: the path is a guest string; the answer is the module's Result of Int."
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
+    match args
+        [Val.Ref(p), .._] -> diskSizeOf(x, textAt(s, p)?, s, pargs)
+        _ -> Result.Err("disk_size: unexpected arguments")
+
+fn diskSizeOf(x: Inst, path: String, s: Store, pargs: List<String>) -> Result<Ran, String>
+    ? "The file's length as a guest Int in Result.Ok, or the error in Result.Err."
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
+    match Disk.size(path)
+        Result.Ok(n) -> intOk(x, s, n, pargs)
+        Result.Err(e) -> hostErr(x, s, e, "__rt_result_int_string_err", pargs)
+
+fn intOk(x: Inst, s: Store, n: Int, pargs: List<String>) -> Result<Ran, String>
+    ? "Result.Ok of a guest Int, made by the module's __rt_aint_from_i64."
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
+    r = callExport(x, s, "__rt_aint_from_i64", [Val.I64(n)], pargs)?
+    callExport(x, r.s, "__rt_result_int_string_ok", r.vs, pargs)
+
+fn diskWrite(x: Inst, args: List<Val>, s: Store, pargs: List<String>, append: Bool) -> Result<Ran, String>
+    ? "Disk.writeBytes and Disk.appendBytes: a guest path and guest Bytes; the answer is the module's Result of Unit."
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
+    match args
+        [Val.Ref(p), b, .._] -> diskWriteTo(x, textAt(s, p)?, bytesAt(s, b)?, append, s, pargs)
+        _ -> Result.Err("disk_write_bytes: unexpected arguments")
+
+fn diskWriteTo(x: Inst, path: String, b: Bytes, append: Bool, s: Store, pargs: List<String>) -> Result<Ran, String>
+    ? "Writes or appends, and hands Unit or the error back to the guest."
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
+    match writeOrAppend(path, b, append)
+        Result.Ok(_) -> callExport(x, s, "__rt_result_unit_string_ok", [], pargs)
+        Result.Err(e) -> hostErr(x, s, e, "__rt_result_unit_string_err", pargs)
+
+fn writeOrAppend(path: String, b: Bytes, append: Bool) -> Result<Unit, String>
+    ? "Appends the octets to the file, or replaces it with them."
+    ! [Disk.writeBytes, Disk.appendBytes]
+    match append
+        true -> Disk.appendBytes(path, b)
+        false -> Disk.writeBytes(path, b)
+
+fn bytesAt(s: Store, v: Val) -> Result<Bytes, String>
+    ? "Guest Bytes: an array of octets, or a view (array, start, length) of one."
+    match v
+        Val.Ref(a) -> bytesOfRef(s, a)
+        _ -> Result.Err("payload must be Bytes")
+
+fn bytesOfRef(s: Store, a: Int) -> Result<Bytes, String>
+    ? "The octets of a guest array, or of the part of one a view shows."
+    match Kompost.arr(s.heap, a)
+        Option.Some(vs) -> Bytes.fromList(octetsOf(Arr.toList(vs), []))
+        Option.None -> bytesView(s, Kompost.get(s.heap, a))
+
+fn bytesView(s: Store, o: Obj) -> Result<Bytes, String>
+    ? "The octets a view (array, start, length) shows."
+    match Kompost.fieldAt(o, 0)
+        Val.Ref(a) -> viewOctets(Kompost.arr(s.heap, a), Value.i32(Kompost.fieldAt(o, 1)), Value.i32(Kompost.fieldAt(o, 2)))
+        _ -> Result.Err("payload must be Bytes")
+
+fn viewOctets(arr: Option<Arr>, start: Int, len: Int) -> Result<Bytes, String>
+    ? "Octets start .. start + len of an array."
+    match arr
+        Option.Some(vs) -> Bytes.fromList(List.take(List.drop(octetsOf(Arr.toList(vs), []), start), len))
+        Option.None -> Result.Err("payload must be Bytes")
+
+verify viewOctets
+    viewOctets(Option.None, 0, 0) => Result.Err("payload must be Bytes")
 
 fn guestInt(s: Store, v: Val) -> Result<Int, String>
     ? "An Aver Int as the guest holds it: a struct of a small value, a magnitude for big ones, and a sign. Only small ones are needed for offsets and lengths."
@@ -497,14 +578,14 @@ verify pagesFor
 
 fn consolePrint(args: List<Val>, s: Store) -> Result<Ran, String>
     ? "Prints the string its first argument refers to."
-    ! [Console.print, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match args
         [Val.Ref(a), .._] -> printText(textAt(s, a)?, s)
         _ -> printText("", s)
 
 fn printText(t: String, s: Store) -> Result<Ran, String>
     ? "Prints a line and answers with no results."
-    ! [Console.print, Disk.readBytesAt]
+    ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     Console.print(t)
     Result.Ok(Ran(vs = [], s = s))
 
