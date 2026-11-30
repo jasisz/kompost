@@ -25,5 +25,8 @@ aver compile "$work/src/main.av" --module-root "$work/src" -o "$work/out" --name
 # Kompost allows 200 000 calls, as the interpreter does, so the thread gets
 # room for them (reserved, not used until a program goes that deep).
 perl -i -pe 's/\.stack_size\(aver_rt::THREAD_STACK_BYTES\)/.stack_size(8usize << 30)/' "$work/out/src/main.rs"
-(cd "$work/out" && cargo build --release -j "${JOBS:-2}" --quiet)
+# Without LTO and in 16 units: Pestka's compiled functions are ~44 MB of Rust,
+# and one LTO unit of them took rustc past 10 GB.
+(cd "$work/out" && CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+  cargo build --release -j "${JOBS:-2}" --quiet)
 echo "$work/out/target/release/kompost"

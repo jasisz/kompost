@@ -222,11 +222,12 @@ record Module
     elems: Vector<Elem>
     start: Int
     canon: Vector<Int>
+    ups: Vector<List<Int>>
     dataCount: Int
 
 fn emptyModule() -> Module
     ? "A module with nothing in it; start is -1 when there is no start function."
-    Module(types = Vector.fromList([]), funcs = Vector.fromList([]), imports = [], globals = Vector.fromList([]), exports = [], memMin = 0, memMax = 65536, hasMemory = false, moreMems = [], tags = [], mems64 = [], tables64 = [], tables = [], tableMins = [], tableMaxs = [], tableInits = [], datas = Vector.fromList([]), elems = Vector.fromList([]), start = -1, canon = Vector.fromList([]), dataCount = -1)
+    Module(types = Vector.fromList([]), funcs = Vector.fromList([]), imports = [], globals = Vector.fromList([]), exports = [], memMin = 0, memMax = 65536, hasMemory = false, moreMems = [], tags = [], mems64 = [], tables64 = [], tables = [], tableMins = [], tableMaxs = [], tableInits = [], datas = Vector.fromList([]), elems = Vector.fromList([]), start = -1, canon = Vector.fromList([]), ups = Vector.fromList([]), dataCount = -1)
 
 verify emptyModule
     emptyModule().start => -1

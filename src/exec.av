@@ -1471,7 +1471,13 @@ verify modFnType
     modFnType(Ast.emptyModule(), 0) => -1
 
 fn isSub(m: Module, t: Int, target: Int, fuel: Int) -> Bool
-    ? "Whether type t is target, up to iso-recursive equivalence, or declares it among its supertypes, transitively."
+    ? "Whether type t is target, up to iso-recursive equivalence, or declares it among its supertypes, transitively: a lookup in the module's table of supertypes, or a walk up the declarations in a module built without one."
+    match Vector.get(m.ups, t)
+        Option.Some(ups) -> List.contains(ups, canonOf(m, target))
+        Option.None -> isSubWalk(m, t, target, fuel)
+
+fn isSubWalk(m: Module, t: Int, target: Int, fuel: Int) -> Bool
+    ? "isSub by walking the declared supertypes."
     match canonOf(m, t) == canonOf(m, target)
         true -> true
         false -> supersReach(m, supersOf(m, t), target, fuel - 1)
@@ -1500,7 +1506,7 @@ fn supersReachList(m: Module, ts: List<Int>, target: Int, fuel: Int) -> Bool
     ? "Whether any of ts reaches target, with fuel left."
     match ts
         [] -> false
-        [t, ..rest] -> Bool.or(isSub(m, t, target, fuel), supersReachList(m, rest, target, fuel))
+        [t, ..rest] -> Bool.or(isSubWalk(m, t, target, fuel), supersReachList(m, rest, target, fuel))
 
 verify isSub
     isSub(Ast.emptyModule(), 3, 3, 64) => true

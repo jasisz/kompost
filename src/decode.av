@@ -69,11 +69,18 @@ verify afterMagic
 fn finish(s: St) -> Result<Module, String>
     ? "The module once every section is read; a function section without its code section is refused."
     match s.localTypes
-        [] -> Result.Ok(Module.update(s.m, canon = Canon.canonicalize(s.m.types)))
+        [] -> Result.Ok(withCanon(s.m, Canon.canonicalize(s.m.types)))
         _ -> Result.Err("function section without matching code section")
 
 verify finish
     finish(St(m = Ast.emptyModule(), localTypes = [1], group = 0)) => Result.Err("function section without matching code section")
+
+fn withCanon(m: Module, canon: Vector<Int>) -> Module
+    ? "The module with its canonical type indices and every type's canonical supertypes."
+    Module.update(m, canon = canon, ups = Canon.ancestors(m.types, canon))
+
+verify withCanon
+    withCanon(Ast.emptyModule(), Vector.fromList([])).ups => Vector.fromList([])
 
 fn sections(buf: Vector<Int>, p: Int, last: Int, s: St) -> Result<St, String>
     ? "Reads sections from p to the end of the octets; last is the rank of the last non-custom section read."

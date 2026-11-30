@@ -6,7 +6,7 @@ module Canon
         "reference into the group is relative to its start and a reference out"
         "of it is the canonical index of its target; the first group with a"
         "key is the canonical one. Field mutability is part of the key."
-    exposes [canonicalize]
+    exposes [canonicalize, ancestors]
     depends [Ast]
     effects []
 
@@ -23,6 +23,34 @@ verify canonicalize
 verify canonicalize law selfRefGroupsMatch
     given a: Int = [0, 1]
     Option.withDefault(Vector.get(canonicalize(Vector.fromList([SubType(comp = Comp.ArrayT(ValType.Ref(true, 0)), supers = [], final = true, group = 0, muts = []), SubType(comp = Comp.ArrayT(ValType.Ref(true, 1)), supers = [], final = true, group = 1, muts = [])])), a), -1) => 0
+
+fn ancestors(types: Vector<SubType>, canon: Vector<Int>) -> Vector<List<Int>>
+    ? "For every type index, the canonical indices of the type and of all its supertypes, transitively: t is a subtype of u exactly when u's canonical index is in t's list. A supertype is declared before its subtypes, so each list is built from lists already made."
+    Vector.fromList(List.reverse(upsFrom(List.fromVector(types), 0, canon, {}, [])))
+
+verify ancestors
+    ancestors(Vector.fromList([]), Vector.fromList([])) => Vector.fromList([])
+    ancestors(Vector.fromList([SubType(comp = Comp.ArrayT(ValType.I8), supers = [], final = false, group = 0, muts = []), SubType(comp = Comp.ArrayT(ValType.I8), supers = [0], final = false, group = 1, muts = []), SubType(comp = Comp.ArrayT(ValType.I8), supers = [1], final = true, group = 2, muts = [])]), Vector.fromList([0, 1, 2])) => Vector.fromList([[0], [1, 0], [2, 1, 0]])
+
+fn upsFrom(ts: List<SubType>, k: Int, canon: Vector<Int>, made: Map<Int, List<Int>>, acc: List<List<Int>>) -> List<List<Int>>
+    ? "The lists of types k onwards; made holds those of earlier types by index, acc the same last first."
+    match ts
+        [] -> acc
+        [t, ..rest] -> upsNext(rest, k, canon, made, acc, List.prepend(Option.withDefault(Vector.get(canon, k), k), supersUps(t.supers, made, [])))
+
+fn upsNext(rest: List<SubType>, k: Int, canon: Vector<Int>, made: Map<Int, List<Int>>, acc: List<List<Int>>, ups: List<Int>) -> List<List<Int>>
+    ? "Records type k's list and goes on."
+    upsFrom(rest, k + 1, canon, Map.set(made, k, ups), List.prepend(ups, acc))
+
+fn supersUps(ss: List<Int>, made: Map<Int, List<Int>>, acc: List<Int>) -> List<Int>
+    ? "The lists of the declared supertypes, joined; a supertype not declared earlier adds nothing."
+    match ss
+        [] -> acc
+        [x, ..rest] -> supersUps(rest, made, List.concat(acc, Option.withDefault(Map.get(made, x), [])))
+
+verify supersUps
+    supersUps([], {}, []) => []
+    supersUps([3], {}, []) => []
 
 fn groups(ts: List<SubType>, start: Int, seen: Map<String, Int>, acc: List<Int>) -> List<Int>
     ? "Canonical indices group by group; acc holds those of earlier types, last first."
