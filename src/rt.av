@@ -78,14 +78,14 @@ fn results(vs: List<Val>, s: Store) -> R
 
 verify results
     results([], Exec.blankStore()) => R.V0(Exec.blankStore())
-    results([Val.I32(1)], Exec.blankStore()) => R.V1(Val.I32(1), Exec.blankStore())
+    results([Val.I32(Value.w(1))], Exec.blankStore()) => R.V1(Val.I32(Value.w(1)), Exec.blankStore())
 
 verify via
-    via(Exec.emptyInst(), Exec.blankStore(), Instr.Bin(106), [Val.I32(2), Val.I32(3)], 1) => R.V1(Val.I32(5), Exec.blankStore())
-    via(Exec.emptyInst(), Exec.blankStore(), Instr.Bin(109), [Val.I32(2), Val.I32(0)], 1) => R.Trap("integer divide by zero", Exec.blankStore())
+    via(Exec.emptyInst(), Exec.blankStore(), Instr.Bin(106), [Val.I32(Value.w(2)), Val.I32(Value.w(3))], 1) => R.V1(Val.I32(Value.w(5)), Exec.blankStore())
+    via(Exec.emptyInst(), Exec.blankStore(), Instr.Bin(109), [Val.I32(Value.w(2)), Val.I32(Value.w(0))], 1) => R.Trap("integer divide by zero", Exec.blankStore())
 
 verify viaRooted
-    viaRooted(Exec.emptyInst(), Exec.blankStore(), [Val.Ref(1)], Instr.Drop, [Val.I32(2)], 0) => R.V0(Exec.blankStore())
+    viaRooted(Exec.emptyInst(), Exec.blankStore(), [Val.Ref(Value.w(1))], Instr.Drop, [Val.I32(Value.w(2))], 0) => R.V0(Exec.blankStore())
 
 verify unpinned
     unpinned(R.Trap("x", Exec.blankStore()), []) => R.Trap("x", Exec.blankStore())
@@ -110,19 +110,19 @@ verify b
 
 fn bin32(op: Int, x: Int, y: Int) -> Result<Int, String>
     ? "A binary i32 operation the compiled code does not write out."
-    unboxed(Num.binary(op, Val.I32(x), Val.I32(y)))
+    unboxed(Num.binary(op, Val.I32(Value.w(x)), Val.I32(Value.w(y))))
 
 fn bin64(op: Int, x: Int, y: Int) -> Result<Int, String>
     ? "A binary i64 operation, or an i64 comparison."
-    unboxed(Num.binary(op, Val.I64(x), Val.I64(y)))
+    unboxed(Num.binary(op, Val.I64(Value.w(x)), Val.I64(Value.w(y))))
 
 fn un32(op: Int, x: Int) -> Result<Int, String>
     ? "A unary operation on an i32 with an integer result."
-    unboxed(Num.unary(op, Val.I32(x)))
+    unboxed(Num.unary(op, Val.I32(Value.w(x))))
 
 fn un64(op: Int, x: Int) -> Result<Int, String>
     ? "A unary operation on an i64 with an integer result."
-    unboxed(Num.unary(op, Val.I64(x)))
+    unboxed(Num.unary(op, Val.I64(Value.w(x))))
 
 fn unboxed(r: Result<Val, String>) -> Result<Int, String>
     ? "An integer result as an Int."
@@ -135,7 +135,7 @@ fn asInt(r: Result<Val, String>) -> Result<Int, String>
     unboxed(r)
 
 verify asInt
-    asInt(Result.Ok(Val.I32(3))) => Result.Ok(3)
+    asInt(Result.Ok(Val.I32(Value.w(3)))) => Result.Ok(3)
 
 fn binV(op: Int, x: Val, y: Val) -> Result<Val, String>
     ? "Any other binary numeric operation, on values."
@@ -174,7 +174,7 @@ fn pickV(c: W32, x: Val, y: Val) -> Val
         false -> y
 
 verify pickV
-    pickV(w32(1), Val.Null, Val.I32(2)) => Val.Null
+    pickV(w32(1), Val.Null, Val.I32(Value.w(2))) => Val.Null
 
 fn boxResult(v: Val) -> Val
     ? "A result handed back as it is; compiled code boxes Ints before."
@@ -209,12 +209,12 @@ fn zero32() -> W32
 fn of32(v: Val) -> W32
     ? "An i32 value out of a Val."
     match v
-        Val.I32(n) -> w32(n)
+        Val.I32(n) -> w32(Value.toInt(n))
         _ -> W32(value = 0)
 
 fn val32(a: W32) -> Val
     ? "A word as a Val."
-    Val.I32(a.value)
+    Val.I32(Value.w(a.value))
 
 fn res32(r: Result<Val, String>) -> Result<W32, String>
     ? "A Result of an i32 value as one of a word."
@@ -310,12 +310,12 @@ fn zero64() -> W64
 fn of64(v: Val) -> W64
     ? "An i64 value out of a Val."
     match v
-        Val.I64(n) -> w64(n)
+        Val.I64(n) -> w64(Value.toInt(n))
         _ -> W64(value = 0)
 
 fn val64(a: W64) -> Val
     ? "A word as a Val."
-    Val.I64(a.value)
+    Val.I64(Value.w(a.value))
 
 fn res64(r: Result<Val, String>) -> Result<W64, String>
     ? "A Result of an i64 value as one of a word."
@@ -445,11 +445,11 @@ fn i32v(k: W32) -> Int
 
 fn pack8(a: W32) -> Val
     ? "An i32 stored into an i8 field or element."
-    Val.I32(Bits.and(a.value, 255))
+    Val.I32(Value.w(Bits.and(a.value, 255)))
 
 fn pack16(a: W32) -> Val
     ? "An i32 stored into an i16 field or element."
-    Val.I32(Bits.and(a.value, 65535))
+    Val.I32(Value.w(Bits.and(a.value, 65535)))
 
 fn u32of(k: W32) -> Int
     ? "An i32 index read unsigned."
@@ -496,11 +496,11 @@ verify and64
     and64(w64(-1), w64(9223372036854775807)) => w64(9223372036854775807)
 
 verify of32
-    of32(Val.I32(-7)) => w32(-7)
+    of32(Val.I32(Value.w(-7))) => w32(-7)
     of32(Val.Null) => zero32()
 
 verify val64
-    val64(w64(-9223372036854775808)) => Val.I64(-9223372036854775808)
+    val64(w64(-9223372036854775808)) => Val.I64(Value.w(-9223372036854775808))
 
 verify from32
     from32(2147483648) => Result.Err("not an i32")
@@ -509,7 +509,7 @@ verify u32of
     u32of(w32(-1)) => 4294967295
 
 verify pack8
-    pack8(w32(-1)) => Val.I32(255)
+    pack8(w32(-1)) => Val.I32(Value.w(255))
 
 verify pick32
     pick32(zero32(), w32(1), w32(2)) => w32(2)
@@ -540,21 +540,21 @@ fn keptAll(vs: List<Val>, acc: List<Val>) -> List<Val>
         [v, ..rest] -> keptAll(rest, keep(v, acc))
 
 verify keepAll
-    keepAll([Val.Ref(1), Val.Null, Val.Ref(2)], noRoots()) => [Val.Ref(2), Val.Ref(1)]
+    keepAll([Val.Ref(Value.w(1)), Val.Null, Val.Ref(Value.w(2))], noRoots()) => [Val.Ref(Value.w(2)), Val.Ref(Value.w(1))]
 
 verify keptAll
     keptAll([Val.Null], []) => []
 
 verify keep
     keep(Val.Null, []) => []
-    keep(Val.Ref(3), []) => [Val.Ref(3)]
+    keep(Val.Ref(Value.w(3)), []) => [Val.Ref(Value.w(3))]
 
 // ---- indirect calls ----
 
 fn callRef(x: Inst, s: Store, d: Int, rs: List<Val>, r: Val, args: List<Val>, nat: Fn(Inst, Store, Int, List<Val>, Int, List<Val>) -> R) -> R
     ? "call_ref from compiled code: the module's dispatch (nat) runs the function, compiled or not."
     match r
-        Val.Func(a) -> callLocal(x, s, d, rs, a, args, nat)
+        Val.Func(a) -> callLocal(x, s, d, rs, Value.toInt(a), args, nat)
         _ -> R.Trap("null function reference", s)
 
 fn callLocal(x: Inst, s: Store, d: Int, rs: List<Val>, a: Int, args: List<Val>, nat: Fn(Inst, Store, Int, List<Val>, Int, List<Val>) -> R) -> R
@@ -568,7 +568,7 @@ fn callIndirect(x: Inst, s: Store, d: Int, rs: List<Val>, t: Int, tb: Int, i: Va
     ? "call_indirect from compiled code: the table entry at i, checked against type t as the interpreter checks it."
     match Vector.get(Exec.table(s, Exec.taddr(x, tb)), Exec.idx(i))
         Option.None -> R.Trap("undefined element", s)
-        Option.Some(Val.Func(a)) -> callTyped(x, s, d, rs, t, a, args, nat)
+        Option.Some(Val.Func(a)) -> callTyped(x, s, d, rs, t, Value.toInt(a), args, nat)
         Option.Some(_) -> R.Trap("uninitialized element", s)
 
 fn callTyped(x: Inst, s: Store, d: Int, rs: List<Val>, t: Int, a: Int, args: List<Val>, nat: Fn(Inst, Store, Int, List<Val>, Int, List<Val>) -> R) -> R
@@ -583,7 +583,7 @@ fn callTyped(x: Inst, s: Store, d: Int, rs: List<Val>, t: Int, a: Int, args: Lis
 fn tailRef(x: Inst, s: Store, r: Val, args: List<Val>) -> R
     ? "return_call_ref from compiled code: the function to call next, handed to whoever waits for the result (see resolve), so a chain of such calls runs in constant space."
     match r
-        Val.Func(a) -> tailLocal(x, s, a, args)
+        Val.Func(a) -> tailLocal(x, s, Value.toInt(a), args)
         _ -> R.Trap("null function reference", s)
 
 fn tailLocal(x: Inst, s: Store, a: Int, args: List<Val>) -> R
@@ -597,7 +597,7 @@ fn tailIndirect(x: Inst, s: Store, t: Int, tb: Int, i: Val, args: List<Val>) -> 
     ? "return_call_indirect from compiled code: the table entry checked, then handed on as tailRef does."
     match Vector.get(Exec.table(s, Exec.taddr(x, tb)), Exec.idx(i))
         Option.None -> R.Trap("undefined element", s)
-        Option.Some(Val.Func(a)) -> tailTyped(x, s, t, a, args)
+        Option.Some(Val.Func(a)) -> tailTyped(x, s, t, Value.toInt(a), args)
         Option.Some(_) -> R.Trap("uninitialized element", s)
 
 fn tailTyped(x: Inst, s: Store, t: Int, a: Int, args: List<Val>) -> R
@@ -622,7 +622,7 @@ verify tailLocal
     tailLocal(Exec.emptyInst(), Exec.blankStore(), 1, []) => R.Trap("compiled code cannot call another instance's function", Exec.blankStore())
 
 verify tailIndirect
-    tailIndirect(Exec.emptyInst(), Exec.blankStore(), 0, 0, Val.I32(0), []) => R.Trap("undefined element", Exec.blankStore())
+    tailIndirect(Exec.emptyInst(), Exec.blankStore(), 0, 0, Val.I32(Value.w(0)), []) => R.Trap("undefined element", Exec.blankStore())
 
 verify tailTyped
     tailTyped(Exec.emptyInst(), Exec.blankStore(), 0, 1, []) => R.Trap("compiled code cannot call another instance's function", Exec.blankStore())
@@ -687,7 +687,7 @@ verify callLocal
     callLocal(Exec.emptyInst(), Exec.blankStore(), 0, [], 3, [], noCall) => R.Trap("compiled code cannot call another instance's function", Exec.blankStore())
 
 verify callIndirect
-    callIndirect(Exec.emptyInst(), Exec.blankStore(), 0, [], 0, 0, Val.I32(0), [], noCall) => R.Trap("undefined element", Exec.blankStore())
+    callIndirect(Exec.emptyInst(), Exec.blankStore(), 0, [], 0, 0, Val.I32(Value.w(0)), [], noCall) => R.Trap("undefined element", Exec.blankStore())
 
 verify callTyped
     callTyped(Exec.emptyInst(), Exec.blankStore(), 0, [], 0, 5, [], noCall) => R.Trap("compiled code cannot call another instance's function", Exec.blankStore())
@@ -742,16 +742,16 @@ fn storeHere(s: Store, op: Int, ea: Int, v: Val) -> R
         false -> R.V0(Store.update(s, mem = Mem.write(s.mem, ea, n, Exec.storeBits(v))))
 
 verify load
-    load(Exec.emptyInst(), Exec.blankStore(), 40, 0, 0, Val.I32(0)) => R.Trap("out of bounds memory access", Exec.blankStore())
+    load(Exec.emptyInst(), Exec.blankStore(), 40, 0, 0, Val.I32(Value.w(0))) => R.Trap("out of bounds memory access", Exec.blankStore())
 
 verify loadHere
     loadHere(Exec.blankStore(), 40, 0) => R.Trap("out of bounds memory access", Exec.blankStore())
 
 verify store
-    store(Exec.emptyInst(), Exec.blankStore(), 54, 0, 0, Val.I32(0), Val.I32(1)) => R.Trap("out of bounds memory access", Exec.blankStore())
+    store(Exec.emptyInst(), Exec.blankStore(), 54, 0, 0, Val.I32(Value.w(0)), Val.I32(Value.w(1))) => R.Trap("out of bounds memory access", Exec.blankStore())
 
 verify storeHere
-    storeHere(Store.update(Exec.blankStore(), pages = 1), 54, 70000, Val.I32(-1)) => R.Trap("out of bounds memory access", Store.update(Exec.blankStore(), pages = 1))
+    storeHere(Store.update(Exec.blankStore(), pages = 1), 54, 70000, Val.I32(Value.w(-1))) => R.Trap("out of bounds memory access", Store.update(Exec.blankStore(), pages = 1))
 
 // ---- reference tests ----
 
@@ -780,7 +780,7 @@ verify refCast
 
 verify nonNull
     nonNull(Val.Null) => Result.Err("null reference")
-    nonNull(Val.I31(1)) => Result.Ok(Val.I31(1))
+    nonNull(Val.I31(Value.w(1))) => Result.Ok(Val.I31(Value.w(1)))
 
 // ---- globals ----
 
@@ -796,14 +796,14 @@ verify global
     global(Exec.emptyInst(), Exec.blankStore(), 0) => Val.Null
 
 verify setGlobal
-    setGlobal(Exec.emptyInst(), Exec.blankStore(), 0, Val.I32(1)).globals => Vector.fromList([])
+    setGlobal(Exec.emptyInst(), Exec.blankStore(), 0, Val.I32(Value.w(1))).globals => Vector.fromList([])
 
 // ---- structs ----
 
 fn field(s: Store, r: Val, k: Int) -> Result<Val, String>
     ? "struct.get of a field that is not packed."
     match r
-        Val.Ref(a) -> fieldIn(Kompost.get(s.heap, a), k)
+        Val.Ref(a) -> fieldIn(Kompost.get(s.heap, Value.toInt(a)), k)
         _ -> Result.Err("null structure reference")
 
 fn fieldIn(o: Obj, k: Int) -> Result<Val, String>
@@ -822,8 +822,12 @@ fn fieldPacked(s: Store, r: Val, k: Int, t: ValType, e: Int) -> Result<Val, Stri
 fn setField(s: Store, r: Val, k: Int, v: Val) -> R
     ? "struct.set of a value already packed for its field."
     match r
-        Val.Ref(a) -> setFieldIn(s, a, Kompost.get(s.heap, a), k, v)
+        Val.Ref(a) -> setFieldAt(s, Value.toInt(a), k, v)
         _ -> R.Trap("null structure reference", s)
+
+fn setFieldAt(s: Store, a: Int, k: Int, v: Val) -> R
+    ? "Writes the field into the struct at a; a is a plain name, so the heap is read before the Store moves on (a call in its place made Rust clone the Store)."
+    setFieldIn(s, a, Kompost.get(s.heap, a), k, v)
 
 fn setFieldIn(s: Store, a: Int, o: Obj, k: Int, v: Val) -> R
     ? "Writes the field into the struct at a."
@@ -836,17 +840,20 @@ verify field
     field(Exec.blankStore(), Val.Null, 0) => Result.Err("null structure reference")
 
 verify fieldIn
-    fieldIn(Obj.S1(0, Val.I32(4)), 0) => Result.Ok(Val.I32(4))
+    fieldIn(Obj.S1(0, Val.I32(Value.w(4))), 0) => Result.Ok(Val.I32(Value.w(4)))
     fieldIn(Obj.Free, 0) => Result.Err("not a struct")
 
 verify fieldPacked
     fieldPacked(Exec.blankStore(), Val.Null, 0, ValType.I8, 1) => Result.Err("null structure reference")
 
 verify setField
-    setField(Exec.blankStore(), Val.Null, 0, Val.I32(1)) => R.Trap("null structure reference", Exec.blankStore())
+    setField(Exec.blankStore(), Val.Null, 0, Val.I32(Value.w(1))) => R.Trap("null structure reference", Exec.blankStore())
+
+verify setFieldAt
+    setFieldAt(Exec.blankStore(), 0, 0, Val.I32(Value.w(1))) => R.Trap("not a struct", Exec.blankStore())
 
 verify setFieldIn
-    setFieldIn(Exec.blankStore(), 0, Obj.Free, 0, Val.I32(1)) => R.Trap("not a struct", Exec.blankStore())
+    setFieldIn(Exec.blankStore(), 0, Obj.Free, 0, Val.I32(Value.w(1))) => R.Trap("not a struct", Exec.blankStore())
 
 fn structNew(x: Inst, s: Store, rs: List<Val>, t: Int, vs: List<Val>) -> R
     ? "struct.new of type t with its fields packed already."
@@ -857,7 +864,7 @@ fn made(k: Mk) -> R
     R.V1(k.v, k.s)
 
 verify structNew
-    structNew(Exec.emptyInst(), Exec.blankStore(), noRoots(), 0, []) => R.V1(Val.Ref(0), Store.update(Exec.blankStore(), heap = Kompost.allocAt(Kompost.empty(), 0, Obj.S0(0), Option.None)))
+    structNew(Exec.emptyInst(), Exec.blankStore(), noRoots(), 0, []) => R.V1(Val.Ref(Value.w(0)), Store.update(Exec.blankStore(), heap = Kompost.allocAt(Kompost.empty(), 0, Obj.S0(0), Option.None)))
 
 verify made
     made(Mk(v = Val.Null, s = Exec.blankStore())) => R.V1(Val.Null, Exec.blankStore())
@@ -877,13 +884,13 @@ fn storeRoots(s: Store, o: Obj, arr: Option<Arr>) -> List<Val>
 fn place(s: Store, o: Obj, arr: Option<Arr>) -> Mk
     ? "The object at the next free address."
     a = Kompost.nextAddr(s.heap)
-    Mk(v = Val.Ref(a), s = Store.update(s, heap = Kompost.allocAt(s.heap, a, o, arr)))
+    Mk(v = Val.Ref(Value.w(a)), s = Store.update(s, heap = Kompost.allocAt(s.heap, a, o, arr)))
 
 verify alloc
-    alloc(Exec.blankStore(), noRoots(), Obj.S0(0), Option.None).v => Val.Ref(0)
+    alloc(Exec.blankStore(), noRoots(), Obj.S0(0), Option.None).v => Val.Ref(Value.w(0))
 
 verify storeRoots
-    storeRoots(Exec.blankStore(), Obj.S1(0, Val.Ref(2)), Option.None) => [Val.Ref(2)]
+    storeRoots(Exec.blankStore(), Obj.S1(0, Val.Ref(Value.w(2))), Option.None) => [Val.Ref(Value.w(2))]
 
 verify place
     place(Exec.blankStore(), Obj.S0(0), Option.None).s.heap.live => 1
@@ -912,7 +919,7 @@ fn arrayMade(x: Inst, s: Store, rs: List<Val>, t: Int, r: Result<Arr, String>) -
 fn arrayGet(s: Store, r: Val, k: W32, et: ValType, e: Int) -> Result<Val, String>
     ? "array.get of element k (an i32) of an array of storage type et."
     match r
-        Val.Ref(a) -> elemAt(Kompost.arr(s.heap, a), u32of(k), et, e)
+        Val.Ref(a) -> elemAt(Kompost.arr(s.heap, Value.toInt(a)), u32of(k), et, e)
         _ -> Result.Err("null array reference")
 
 fn elemAt(o: Option<Arr>, k: Int, et: ValType, e: Int) -> Result<Val, String>
@@ -930,7 +937,7 @@ fn elemFound(v: Option<Val>, et: ValType, e: Int) -> Result<Val, String>
 fn arraySet(s: Store, r: Val, k: W32, v: Val) -> R
     ? "array.set of element k (an i32) to v, already packed."
     match r
-        Val.Ref(a) -> arraySetAt(s, a, u32of(k), v)
+        Val.Ref(a) -> arraySetAt(s, Value.toInt(a), u32of(k), v)
         _ -> R.Trap("null array reference", s)
 
 fn arraySetAt(s: Store, a: Int, k: Int, v: Val) -> R
@@ -942,14 +949,14 @@ fn arraySetAt(s: Store, a: Int, k: Int, v: Val) -> R
 fn arrayLen(s: Store, r: Val) -> Result<Val, String>
     ? "array.len."
     match r
-        Val.Ref(a) -> Result.Ok(Val.I32(Exec.arrLen(s, a)))
+        Val.Ref(a) -> Result.Ok(Val.I32(Value.w(Exec.arrLen(s, Value.toInt(a)))))
         _ -> Result.Err("null array reference")
 
 verify arrayNewDefault
     arrayNewDefault(Exec.emptyInst(), Exec.blankStore(), noRoots(), 0, w32(-1)) => R.Trap("allocation too large", Exec.blankStore())
 
 verify arrayNew
-    arrayNew(Exec.emptyInst(), Exec.blankStore(), noRoots(), 0, w32(-1), Val.I32(0)) => R.Trap("allocation too large", Exec.blankStore())
+    arrayNew(Exec.emptyInst(), Exec.blankStore(), noRoots(), 0, w32(-1), Val.I32(Value.w(0))) => R.Trap("allocation too large", Exec.blankStore())
 
 verify arrayMade
     arrayMade(Exec.emptyInst(), Exec.blankStore(), noRoots(), 0, Result.Err("x")) => R.Trap("x", Exec.blankStore())
@@ -959,17 +966,17 @@ verify arrayGet
 
 verify elemAt
     elemAt(Option.None, 0, ValType.I32, 0) => Result.Err("not an array")
-    elemAt(Option.Some(Arr.Flat(Vector.fromList([Val.I32(7)]))), 0, ValType.I32, 0) => Result.Ok(Val.I32(7))
-    elemAt(Option.Some(Arr.Flat(Vector.fromList([Val.I32(7)]))), 1, ValType.I32, 0) => Result.Err("out of bounds array access")
+    elemAt(Option.Some(Arr.Flat(Vector.fromList([Val.I32(Value.w(7))]))), 0, ValType.I32, 0) => Result.Ok(Val.I32(Value.w(7)))
+    elemAt(Option.Some(Arr.Flat(Vector.fromList([Val.I32(Value.w(7))]))), 1, ValType.I32, 0) => Result.Err("out of bounds array access")
 
 verify elemFound
-    elemFound(Option.Some(Val.I32(255)), ValType.I8, 1) => Result.Ok(Val.I32(-1))
+    elemFound(Option.Some(Val.I32(Value.w(255))), ValType.I8, 1) => Result.Ok(Val.I32(Value.w(-1)))
 
 verify arraySet
-    arraySet(Exec.blankStore(), Val.Null, zero32(), Val.I32(0)) => R.Trap("null array reference", Exec.blankStore())
+    arraySet(Exec.blankStore(), Val.Null, zero32(), Val.I32(Value.w(0))) => R.Trap("null array reference", Exec.blankStore())
 
 verify arraySetAt
-    arraySetAt(Exec.blankStore(), 0, 0, Val.I32(0)) => R.Trap("out of bounds array access", Exec.blankStore())
+    arraySetAt(Exec.blankStore(), 0, 0, Val.I32(Value.w(0))) => R.Trap("out of bounds array access", Exec.blankStore())
 
 verify arrayLen
     arrayLen(Exec.blankStore(), Val.Null) => Result.Err("null array reference")

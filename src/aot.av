@@ -737,9 +737,9 @@ fn defaultText(t: ValType) -> String
         ValType.I64 -> "Rt.zero64()"
         ValType.F32 -> "Val.F32(0.0)"
         ValType.F64 -> "Val.F64(0.0)"
-        ValType.V128 -> "Val.V128(0)"
-        ValType.I8 -> "Val.I32(0)"
-        ValType.I16 -> "Val.I32(0)"
+        ValType.V128 -> "Value.v128(0)"
+        ValType.I8 -> "Val.I32(Value.w(0))"
+        ValType.I16 -> "Val.I32(Value.w(0))"
         ValType.Ref(_, _) -> "Val.Null"
 
 fn paramList(ns: List<String>, ts: List<ValType>) -> String
@@ -1017,7 +1017,7 @@ fn refs(cx: Cx, pc: Int, i: Instr, st: St, labs: List<Lab>, g: Gl) -> Out
     match i
         Instr.RefNull(_) -> seq(cx, pc + 1, push(st, E(c = "Val.Null", t = anyRef())), labs, g)
         Instr.RefIsNull -> seq(cx, pc + 1, push(popped(st, 1), E(c = "Rt.b(Value.isNull({pop1(st).c}))", t = ValType.I32)), labs, g)
-        Instr.RefFunc(k) -> seq(cx, pc + 1, push(st, E(c = "Val.Func(x.base + {k})", t = anyRef())), labs, g)
+        Instr.RefFunc(k) -> seq(cx, pc + 1, push(st, E(c = "Val.Func(Value.w(x.base + {k}))", t = anyRef())), labs, g)
         Instr.AnyConvertExtern -> seq(cx, pc + 1, st, labs, g)
         Instr.ExternConvertAny -> seq(cx, pc + 1, st, labs, g)
         Instr.Select -> selectOf(cx, pc, st, labs, g)
@@ -1488,8 +1488,8 @@ fn defaultVals(ts: List<ValType>, acc: List<String>) -> List<String>
 fn defaultVal(t: ValType) -> String
     ? "A default as a Val."
     match t
-        ValType.I32 -> "Val.I32(0)"
-        ValType.I64 -> "Val.I64(0)"
+        ValType.I32 -> "Val.I32(Value.w(0))"
+        ValType.I64 -> "Val.I64(Value.w(0))"
         _ -> defaultText(t)
 
 fn tyText(t: ValType) -> String
@@ -1529,10 +1529,10 @@ verify packedAll
     packedAll([ValType.I64], [E(c = "a", t = ValType.I64)], []) => ["Rt.val64(a)"]
 
 verify defaultVals
-    defaultVals([ValType.I32, ValType.F64], []) => ["Val.I32(0)", "Val.F64(0.0)"]
+    defaultVals([ValType.I32, ValType.F64], []) => ["Val.I32(Value.w(0))", "Val.F64(0.0)"]
 
 verify defaultVal
-    defaultVal(ValType.I64) => "Val.I64(0)"
+    defaultVal(ValType.I64) => "Val.I64(Value.w(0))"
 
 verify tyText
     tyText(ValType.Ref(false, -18)) => "ValType.Ref(false, (-18))"

@@ -130,7 +130,7 @@ fn chunksOf(n: Int, v: Val, acc: List<Vector<Val>>) -> List<Vector<Val>>
 verify make
     len(Result.withDefault(make(3, Val.Null, 0), Arr.Flat(Vector.fromList([])))) => 3
     len(Result.withDefault(make(1048577, Val.Null, 0), Arr.Flat(Vector.fromList([])))) => 1048577
-    get(Result.withDefault(make(5, Val.I32(200), 8), Arr.Flat(Vector.fromList([]))), 4) => Option.Some(Val.I32(200))
+    get(Result.withDefault(make(5, Val.I32(Value.w(200)), 8), Arr.Flat(Vector.fromList([]))), 4) => Option.Some(Val.I32(Value.w(200)))
     make(-1, Val.Null, 0) => Result.Err("Vector.new: size must be between 0 and 16777216")
 
 verify makeFlat
@@ -164,8 +164,8 @@ fn listChunks(vs: List<Val>, acc: List<Vector<Val>>) -> List<Vector<Val>>
 
 verify fromList
     fromList([Val.Null], 0) => Arr.Flat(Vector.fromList([Val.Null]))
-    toList(fromList([Val.I32(1), Val.I32(255), Val.I32(3)], 8)) => [Val.I32(1), Val.I32(255), Val.I32(3)]
-    toList(fromList([Val.I32(65535), Val.I32(2)], 16)) => [Val.I32(65535), Val.I32(2)]
+    toList(fromList([Val.I32(Value.w(1)), Val.I32(Value.w(255)), Val.I32(Value.w(3))], 8)) => [Val.I32(Value.w(1)), Val.I32(Value.w(255)), Val.I32(Value.w(3))]
+    toList(fromList([Val.I32(Value.w(65535)), Val.I32(Value.w(2))], 16)) => [Val.I32(Value.w(65535)), Val.I32(Value.w(2))]
 
 verify fromVals
     fromVals([]) => Arr.Flat(Vector.fromList([]))
@@ -194,7 +194,7 @@ fn packedGet(ws: Map<Int, Vector<Int>>, n: Int, bits: Int, k: Int) -> Option<Val
     ? "Element k of a packed array, as the unsigned i32 it stores."
     match Bool.and(k >= 0, k < n)
         false -> Option.None
-        true -> Option.Some(Val.I32(field(wordAt(ws, divPer(k, bits)), bits, modPer(k, bits))))
+        true -> Option.Some(Val.I32(Value.w(field(wordAt(ws, divPer(k, bits)), bits, modPer(k, bits)))))
 
 fn wordAt(ws: Map<Int, Vector<Int>>, w: Int) -> Int
     ? "Word w of a packed array."
@@ -207,7 +207,7 @@ fn field(word: Int, bits: Int, i: Int) -> Int
     Result.withDefault(Bits.low(Result.withDefault(Bits.shiftRight(word, i * bits), 0), bits), 0)
 
 verify packedGet
-    packedGet({0 => Vector.fromList([513])}, 2, 8, 1) => Option.Some(Val.I32(2))
+    packedGet({0 => Vector.fromList([513])}, 2, 8, 1) => Option.Some(Val.I32(Value.w(2)))
     packedGet({}, 0, 8, 0) => Option.None
 
 verify wordAt
@@ -230,9 +230,9 @@ fn innerGet(c: Option<Vector<Val>>, off: Int) -> Option<Val>
         Option.None -> Option.None
 
 verify get
-    get(Arr.Flat(Vector.fromList([Val.I32(4)])), 0) => Option.Some(Val.I32(4))
-    get(Arr.Chunks({0 => Vector.fromList([Val.I32(1)])}, 1), 0) => Option.Some(Val.I32(1))
-    get(Arr.Chunks({0 => Vector.fromList([Val.I32(1)])}, 1), 1) => Option.None
+    get(Arr.Flat(Vector.fromList([Val.I32(Value.w(4))])), 0) => Option.Some(Val.I32(Value.w(4)))
+    get(Arr.Chunks({0 => Vector.fromList([Val.I32(Value.w(1))])}, 1), 0) => Option.Some(Val.I32(Value.w(1)))
+    get(Arr.Chunks({0 => Vector.fromList([Val.I32(Value.w(1))])}, 1), 1) => Option.None
 
 verify chunkGet
     chunkGet({}, -1, 0) => Option.None
@@ -295,10 +295,10 @@ fn chunkPut(cs: Map<Int, Vector<Val>>, ci: Int, off: Int, v: Val) -> Map<Int, Ve
 
 verify chunkSet
     chunkSet({}, 0, 0, Val.Null) => Option.None
-    chunkSet({0 => Vector.fromList([Val.Null])}, 1, 0, Val.I32(2)) => Option.Some(Arr.Chunks({0 => Vector.fromList([Val.I32(2)])}, 1))
+    chunkSet({0 => Vector.fromList([Val.Null])}, 1, 0, Val.I32(Value.w(2))) => Option.Some(Arr.Chunks({0 => Vector.fromList([Val.I32(Value.w(2))])}, 1))
 
 verify chunkPut
-    chunkPut({0 => Vector.fromList([Val.Null, Val.Null])}, 0, 1, Val.I32(3)) => {0 => Vector.fromList([Val.Null, Val.I32(3)])}
+    chunkPut({0 => Vector.fromList([Val.Null, Val.Null])}, 0, 1, Val.I32(Value.w(3))) => {0 => Vector.fromList([Val.Null, Val.I32(Value.w(3))])}
 
 fn toList(a: Arr) -> List<Val>
     ? "All elements in order."
@@ -314,7 +314,7 @@ fn chunksToList(rev: List<Vector<Val>>, acc: List<Val>) -> List<Val>
         [c, ..rest] -> chunksToList(rest, List.concat(List.fromVector(c), acc))
 
 verify toList
-    toList(Arr.Chunks({0 => Vector.fromList([Val.I32(1)]), 1 => Vector.fromList([Val.I32(2)])}, 2)) => [Val.I32(1), Val.I32(2)]
+    toList(Arr.Chunks({0 => Vector.fromList([Val.I32(Value.w(1))]), 1 => Vector.fromList([Val.I32(Value.w(2))])}, 2)) => [Val.I32(Value.w(1)), Val.I32(Value.w(2))]
 
 verify chunksToList
     chunksToList([], []) => []
@@ -330,7 +330,7 @@ fn sliceFrom(a: Arr, k: Int, n: Int, acc: List<Val>) -> List<Val>
         false -> sliceFrom(a, k - 1, n - 1, List.prepend(Option.withDefault(get(a, k), Val.Null), acc))
 
 verify slice
-    slice(Arr.Flat(Vector.fromList([Val.I32(1), Val.I32(2), Val.I32(3)])), 1, 2) => [Val.I32(2), Val.I32(3)]
+    slice(Arr.Flat(Vector.fromList([Val.I32(Value.w(1)), Val.I32(Value.w(2)), Val.I32(Value.w(3))])), 1, 2) => [Val.I32(Value.w(2)), Val.I32(Value.w(3))]
 
 verify sliceFrom
     sliceFrom(Arr.Flat(Vector.fromList([])), 0, 0, []) => []
@@ -351,4 +351,4 @@ verify writeListNext
     writeListNext(Option.None, 0, []) => Arr.Flat(Vector.fromList([]))
 
 verify writeList
-    writeList(Arr.Flat(Vector.fromList([Val.Null, Val.Null])), 1, [Val.I32(5)]) => Arr.Flat(Vector.fromList([Val.Null, Val.I32(5)]))
+    writeList(Arr.Flat(Vector.fromList([Val.Null, Val.Null])), 1, [Val.I32(Value.w(5))]) => Arr.Flat(Vector.fromList([Val.Null, Val.I32(Value.w(5))]))

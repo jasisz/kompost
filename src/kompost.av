@@ -57,7 +57,7 @@ fn mkStruct(t: Int, vs: List<Val>) -> Obj
         _ -> Obj.Struct(t, Vector.fromList(vs))
 
 verify mkStruct
-    mkStruct(1, [Val.I32(2)]) => Obj.S1(1, Val.I32(2))
+    mkStruct(1, [Val.I32(Value.w(2))]) => Obj.S1(1, Val.I32(Value.w(2)))
     mkStruct(1, [Val.Null, Val.Null, Val.Null, Val.Null, Val.Null]) => Obj.Struct(1, Vector.fromList([Val.Null, Val.Null, Val.Null, Val.Null, Val.Null]))
 
 fn fieldsOf(o: Obj) -> List<Val>
@@ -72,7 +72,7 @@ fn fieldsOf(o: Obj) -> List<Val>
         _ -> []
 
 verify fieldsOf
-    fieldsOf(Obj.S2(0, Val.I32(1), Val.Null)) => [Val.I32(1), Val.Null]
+    fieldsOf(Obj.S2(0, Val.I32(Value.w(1)), Val.Null)) => [Val.I32(Value.w(1)), Val.Null]
     fieldsOf(Obj.Free) => []
 
 fn fieldAt(o: Obj, k: Int) -> Val
@@ -107,18 +107,18 @@ fn pick4(k: Int, a: Val, b: Val, c: Val, d: Val) -> Val
         _ -> d
 
 verify fieldAt
-    fieldAt(Obj.S3(0, Val.I32(1), Val.I32(2), Val.I32(3)), 1) => Val.I32(2)
-    fieldAt(Obj.Struct(0, Vector.fromList([Val.I32(7)])), 0) => Val.I32(7)
+    fieldAt(Obj.S3(0, Val.I32(Value.w(1)), Val.I32(Value.w(2)), Val.I32(Value.w(3))), 1) => Val.I32(Value.w(2))
+    fieldAt(Obj.Struct(0, Vector.fromList([Val.I32(Value.w(7))])), 0) => Val.I32(Value.w(7))
     fieldAt(Obj.Free, 0) => Val.Null
 
 verify pick2
-    pick2(1, Val.I32(1), Val.I32(2)) => Val.I32(2)
+    pick2(1, Val.I32(Value.w(1)), Val.I32(Value.w(2))) => Val.I32(Value.w(2))
 
 verify pick3
-    pick3(2, Val.I32(1), Val.I32(2), Val.I32(3)) => Val.I32(3)
+    pick3(2, Val.I32(Value.w(1)), Val.I32(Value.w(2)), Val.I32(Value.w(3))) => Val.I32(Value.w(3))
 
 verify pick4
-    pick4(3, Val.I32(1), Val.I32(2), Val.I32(3), Val.I32(4)) => Val.I32(4)
+    pick4(3, Val.I32(Value.w(1)), Val.I32(Value.w(2)), Val.I32(Value.w(3)), Val.I32(Value.w(4))) => Val.I32(Value.w(4))
 
 fn withField(o: Obj, k: Int, v: Val) -> Obj
     ? "The struct with field k replaced."
@@ -139,14 +139,14 @@ fn pickFirst(c: Bool, a: Val, b: Val) -> Val
         false -> b
 
 verify withField
-    withField(Obj.S2(5, Val.I32(1), Val.I32(2)), 1, Val.Null) => Obj.S2(5, Val.I32(1), Val.Null)
-    withField(Obj.Struct(5, Vector.fromList([Val.I32(1)])), 0, Val.Null) => Obj.Struct(5, Vector.fromList([Val.Null]))
+    withField(Obj.S2(5, Val.I32(Value.w(1)), Val.I32(Value.w(2))), 1, Val.Null) => Obj.S2(5, Val.I32(Value.w(1)), Val.Null)
+    withField(Obj.Struct(5, Vector.fromList([Val.I32(Value.w(1))])), 0, Val.Null) => Obj.Struct(5, Vector.fromList([Val.Null]))
 
 verify replaced
-    replaced([Val.I32(1), Val.I32(2)], 0, Val.Null, []) => [Val.Null, Val.I32(2)]
+    replaced([Val.I32(Value.w(1)), Val.I32(Value.w(2))], 0, Val.Null, []) => [Val.Null, Val.I32(Value.w(2))]
 
 verify pickFirst
-    pickFirst(false, Val.Null, Val.I32(1)) => Val.I32(1)
+    pickFirst(false, Val.Null, Val.I32(Value.w(1))) => Val.I32(Value.w(1))
 
 fn typeOf(o: Obj) -> Int
     ? "The type index of an object, -1 for a free slot."
@@ -298,19 +298,19 @@ verify arrOf
     arrOf(Option.None) => Arr.Flat(Vector.fromList([]))
 
 verify setElem
-    arr(setElem(Heap.update(empty(), arrs = {0 => Arr.Flat(Vector.fromList([Val.Null]))}), 0, 0, Val.I32(1)), 0) => Option.Some(Arr.Flat(Vector.fromList([Val.I32(1)])))
+    arr(setElem(Heap.update(empty(), arrs = {0 => Arr.Flat(Vector.fromList([Val.Null]))}), 0, 0, Val.I32(Value.w(1))), 0) => Option.Some(Arr.Flat(Vector.fromList([Val.I32(Value.w(1))])))
 
 verify writeArr
-    writeArr({0 => Arr.Flat(Vector.fromList([Val.Null]))}, 0, 0, Val.I32(1)) => {0 => Arr.Flat(Vector.fromList([Val.I32(1)]))}
+    writeArr({0 => Arr.Flat(Vector.fromList([Val.Null]))}, 0, 0, Val.I32(Value.w(1))) => {0 => Arr.Flat(Vector.fromList([Val.I32(Value.w(1))]))}
 
 verify written
     written(Option.None) => Arr.Flat(Vector.fromList([]))
 
 verify setElems
-    arr(setElems(Heap.update(empty(), arrs = {0 => Arr.Flat(Vector.fromList([Val.Null, Val.Null]))}), 0, 1, [Val.I32(2)]), 0) => Option.Some(Arr.Flat(Vector.fromList([Val.Null, Val.I32(2)])))
+    arr(setElems(Heap.update(empty(), arrs = {0 => Arr.Flat(Vector.fromList([Val.Null, Val.Null]))}), 0, 1, [Val.I32(Value.w(2))]), 0) => Option.Some(Arr.Flat(Vector.fromList([Val.Null, Val.I32(Value.w(2))])))
 
 verify writeArrList
-    writeArrList({0 => Arr.Flat(Vector.fromList([Val.Null]))}, 0, 0, [Val.I32(2)]) => {0 => Arr.Flat(Vector.fromList([Val.I32(2)]))}
+    writeArrList({0 => Arr.Flat(Vector.fromList([Val.Null]))}, 0, 0, [Val.I32(Value.w(2))]) => {0 => Arr.Flat(Vector.fromList([Val.I32(Value.w(2))]))}
 
 // ---- the collector ----
 
@@ -319,19 +319,19 @@ fn collect(h: Heap, roots: List<Val>) -> Heap
     sweepChunks(h, mark(h, roots, {}), Map.keys(h.chunks))
 
 verify collect
-    collect(alloc(alloc(empty(), Obj.S0(1), Option.None).h, Obj.S1(1, Val.Ref(0)), Option.None).h, [Val.Ref(1)]).live => 2
-    collect(alloc(alloc(empty(), Obj.S0(1), Option.None).h, Obj.S0(1), Option.None).h, [Val.Ref(1)]).free => [0]
+    collect(alloc(alloc(empty(), Obj.S0(1), Option.None).h, Obj.S1(1, Val.Ref(Value.w(0))), Option.None).h, [Val.Ref(Value.w(1))]).live => 2
+    collect(alloc(alloc(empty(), Obj.S0(1), Option.None).h, Obj.S0(1), Option.None).h, [Val.Ref(Value.w(1))]).free => [0]
     collect(alloc(empty(), Obj.Array(1, 1), Option.Some(Arr.Flat(Vector.fromList([Val.Null])))).h, []).arrs => {}
 
 verify collect law keepsRoots
     given a: Int = [0, 1, 2]
-    get(collect(alloc(alloc(alloc(empty(), Obj.S0(1), Option.None).h, Obj.S1(1, Val.Ref(0)), Option.None).h, Obj.S0(1), Option.None).h, [Val.Ref(a)]), a) != Obj.Free => true
+    get(collect(alloc(alloc(alloc(empty(), Obj.S0(1), Option.None).h, Obj.S1(1, Val.Ref(Value.w(0))), Option.None).h, Obj.S0(1), Option.None).h, [Val.Ref(Value.w(a))]), a) != Obj.Free => true
 
 fn mark(h: Heap, todo: List<Val>, seen: Map<Int, Unit>) -> Map<Int, Unit>
     ? "Every address reachable from the values still to visit, added to seen."
     match todo
         [] -> seen
-        [Val.Ref(a), ..rest] -> markRef(h, a, rest, seen)
+        [Val.Ref(a), ..rest] -> markRef(h, Value.toInt(a), rest, seen)
         [_, ..rest] -> mark(h, rest, seen)
 
 fn markRef(h: Heap, a: Int, rest: List<Val>, seen: Map<Int, Unit>) -> Map<Int, Unit>
@@ -391,8 +391,8 @@ fn sweepSlot(c: Vector<Obj>, seen: Map<Int, Unit>, base: Int, k: Int, n: Int, fr
         false -> sweepSlots(Option.withDefault(Vector.set(c, k, Obj.Free), c), seen, base, k + 1, n, List.prepend(base + k, free), Map.remove(arrs, base + k), freed + 1)
 
 verify mark
-    mark(alloc(empty(), Obj.S1(0, Val.Ref(0)), Option.None).h, [Val.Ref(0)], {}) => {0 => Unit}
-    mark(empty(), [Val.I32(1)], {}) => {}
+    mark(alloc(empty(), Obj.S1(0, Val.Ref(Value.w(0))), Option.None).h, [Val.Ref(Value.w(0))], {}) => {0 => Unit}
+    mark(empty(), [Val.I32(Value.w(1))], {}) => {}
 
 verify markRef
     markRef(empty(), 3, [], {3 => Unit}) => {3 => Unit}
@@ -406,7 +406,7 @@ verify arrRefs
     arrRefs(Option.None) => []
 
 verify pushRefs
-    pushRefs([Val.I32(1), Val.Ref(4)], []) => [Val.Ref(4)]
+    pushRefs([Val.I32(Value.w(1)), Val.Ref(Value.w(4))], []) => [Val.Ref(Value.w(4))]
 
 verify sweepChunks
     sweepChunks(empty(), {}, []).live => 0

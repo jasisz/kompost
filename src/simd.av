@@ -132,17 +132,15 @@ verify half
 
 fn v(n: Int) -> Val
     ? "A v128 value."
-    Val.V128(n)
+    Value.v128(n)
 
 fn bitsOf(a: Val) -> Int
     ? "The 128 bits of a v128 value."
-    match a
-        Val.V128(n) -> n
-        _ -> 0
+    Value.v128Bits(a)
 
 verify bitsOf
-    bitsOf(Val.V128(5)) => 5
-    bitsOf(Val.I32(5)) => 0
+    bitsOf(v(5)) => 5
+    bitsOf(Val.I32(Value.w(5))) => 0
 
 fn allOnes(w: Int) -> Int
     ? "A w-bit lane of ones."
@@ -447,9 +445,9 @@ fn withLane(n: Int, w: Int, k: Int, x: Int) -> Int
     n - lane(n, w, k) * pw(k * w) + umod(x, pw(w)) * pw(k * w)
 
 verify loaded
-    loaded(1, 0, 255, Val.Null) => Val.V128(65535)
-    loaded(7, 0, 1, Val.Null) => Val.V128(1334440654591915542993625911497130241)
-    loaded(84, 1, 7, Val.V128(0)) => Val.V128(1792)
+    loaded(1, 0, 255, Val.Null) => v(65535)
+    loaded(7, 0, 1, Val.Null) => v(1334440654591915542993625911497130241)
+    loaded(84, 1, 7, v(0)) => v(1792)
 
 verify withLane
     withLane(65535, 8, 0, 0) => 65280
@@ -463,8 +461,8 @@ fn stored(op: Int, imm: Int, a: Val) -> List<Int>
         _ -> List.take(lanes(lane(bitsOf(a), w, imm), 8), n)
 
 verify stored
-    stored(88, 1, Val.V128(1792)) => [7]
-    stored(89, 0, Val.V128(258)) => [2, 1]
+    stored(88, 1, v(1792)) => [7]
+    stored(89, 0, v(258)) => [2, 1]
 
 // ---- everything else ----
 
@@ -478,8 +476,8 @@ fn pure(op: Int, imm: Int, args: List<Val>) -> Val
         _ -> v(0)
 
 verify pure
-    pure(12, 9, []) => Val.V128(9)
-    pure(17, 0, [Val.I32(1)]) => Val.V128(79228162532711081671548469249)
+    pure(12, 9, []) => v(9)
+    pure(17, 0, [Val.I32(Value.w(1))]) => v(79228162532711081671548469249)
 
 fn unary(op: Int, imm: Int, a: Val) -> Val
     ? "One-operand instructions; imm is the lane of an extract_lane."
@@ -490,7 +488,7 @@ fn unary(op: Int, imm: Int, a: Val) -> Val
             false -> unaryVec(op, bitsOf(a))
 
 verify unary
-    unary(77, 0, Val.V128(0)) => Val.V128(340282366920938463463374607431768211455)
+    unary(77, 0, v(0)) => v(340282366920938463463374607431768211455)
 
 fn splat(op: Int, a: Val) -> Val
     ? "A scalar in every lane."
@@ -503,23 +501,23 @@ fn splat(op: Int, a: Val) -> Val
         _ -> v(pack(repeat(Num.bits64(a), 2, []), 64))
 
 verify splat
-    splat(15, Val.I32(-1)) => Val.V128(340282366920938463463374607431768211455)
+    splat(15, Val.I32(Value.w(-1))) => v(340282366920938463463374607431768211455)
 
 fn extractAt(op: Int, k: Int, n: Int) -> Val
     ? "Lane k of n as the instruction's scalar."
     match op
-        21 -> Val.I32(sgn(lane(n, 8, k), 8))
-        22 -> Val.I32(lane(n, 8, k))
-        24 -> Val.I32(sgn(lane(n, 16, k), 16))
-        25 -> Val.I32(lane(n, 16, k))
-        27 -> Val.I32(sgn(lane(n, 32, k), 32))
-        29 -> Val.I64(sgn(lane(n, 64, k), 64))
+        21 -> Val.I32(Value.w(sgn(lane(n, 8, k), 8)))
+        22 -> Val.I32(Value.w(lane(n, 8, k)))
+        24 -> Val.I32(Value.w(sgn(lane(n, 16, k), 16)))
+        25 -> Val.I32(Value.w(lane(n, 16, k)))
+        27 -> Val.I32(Value.w(sgn(lane(n, 32, k), 32)))
+        29 -> Val.I64(Value.w(sgn(lane(n, 64, k), 64)))
         31 -> Num.f32Val(lane(n, 32, k))
         _ -> Num.f64Val(lane(n, 64, k))
 
 verify extractAt
-    extractAt(21, 0, 255) => Val.I32(-1)
-    extractAt(22, 0, 255) => Val.I32(255)
+    extractAt(21, 0, 255) => Val.I32(Value.w(-1))
+    extractAt(22, 0, 255) => Val.I32(Value.w(255))
 
 fn unaryVec(op: Int, n: Int) -> Val
     ? "One-operand instructions on a vector."
@@ -530,17 +528,17 @@ fn unaryVec(op: Int, n: Int) -> Val
         131 -> boolI32(allTrue(lanes(n, 16)))
         163 -> boolI32(allTrue(lanes(n, 32)))
         195 -> boolI32(allTrue(lanes(n, 64)))
-        100 -> Val.I32(bitmask(slanes(n, 8), 0, 0))
-        132 -> Val.I32(bitmask(slanes(n, 16), 0, 0))
-        164 -> Val.I32(bitmask(slanes(n, 32), 0, 0))
-        196 -> Val.I32(bitmask(slanes(n, 64), 0, 0))
+        100 -> Val.I32(Value.w(bitmask(slanes(n, 8), 0, 0)))
+        132 -> Val.I32(Value.w(bitmask(slanes(n, 16), 0, 0)))
+        164 -> Val.I32(Value.w(bitmask(slanes(n, 32), 0, 0)))
+        196 -> Val.I32(Value.w(bitmask(slanes(n, 64), 0, 0)))
         _ -> unaryLanes(op, n)
 
 fn boolI32(b: Bool) -> Val
     ? "1 or 0."
     match b
-        true -> Val.I32(1)
-        false -> Val.I32(0)
+        true -> Val.I32(Value.w(1))
+        false -> Val.I32(Value.w(0))
 
 fn allTrue(xs: List<Int>) -> Bool
     ? "Whether no lane is zero."
@@ -559,11 +557,11 @@ fn bitIf(c: Bool, k: Int) -> Int
         false -> 0
 
 verify unaryVec
-    unaryVec(83, 0) => Val.I32(0)
-    unaryVec(100, 255) => Val.I32(1)
+    unaryVec(83, 0) => Val.I32(Value.w(0))
+    unaryVec(100, 255) => Val.I32(Value.w(1))
 
 verify boolI32
-    boolI32(true) => Val.I32(1)
+    boolI32(true) => Val.I32(Value.w(1))
 
 verify allTrue
     allTrue([1, 0]) => false
@@ -608,7 +606,7 @@ fn popcnt(x: Int) -> Int
         false -> md(x, 2) + popcnt(dv(x, 2))
 
 verify unaryLanes
-    unaryLanes(97, 1) => Val.V128(255)
+    unaryLanes(97, 1) => v(255)
 
 verify intMap
     intMap([-3, 2], 0, []) => [3, 2]
@@ -647,8 +645,8 @@ fn pairs(xs: List<Int>, acc: List<Int>) -> List<Int>
         _ -> List.reverse(acc)
 
 verify widen
-    widen(135, 255) => Val.V128(65535)
-    widen(125, 513) => Val.V128(3)
+    widen(135, 255) => v(65535)
+    widen(125, 513) => v(3)
 
 verify pairs
     pairs([1, 2, 3, 4], []) => [3, 7]
@@ -699,7 +697,7 @@ fn fbits(r: Result<Val, String>, single: Bool) -> Int
         false -> Num.bits64(Result.withDefault(r, Val.F64(0.0)))
 
 verify floatUnary
-    floatUnary(225, 1065353216) => Val.V128(170141183500083312998042844552723693568)
+    floatUnary(225, 1065353216) => v(170141183500083312998042844552723693568)
 
 verify f32Map
     f32Map(1065353216, 140) => 170141183500083312998042844552723693568
@@ -738,13 +736,13 @@ fn toInt(xs: List<Int>, sop: Int, single: Bool, acc: List<Int>) -> List<Int>
     ? "A saturating float-to-integer conversion on each lane."
     match xs
         [] -> List.reverse(acc)
-        [x, ..rest] -> toInt(rest, sop, single, List.prepend(Value.i32(Result.withDefault(Num.unary(sop, fval(x, single)), Val.I32(0))), acc))
+        [x, ..rest] -> toInt(rest, sop, single, List.prepend(Value.i32(Result.withDefault(Num.unary(sop, fval(x, single)), Val.I32(Value.w(0)))), acc))
 
 fn toFloat(xs: List<Int>, sop: Int, single: Bool, acc: List<Int>) -> List<Int>
     ? "An i32-to-float conversion on each lane; single says the result is an f32."
     match xs
         [] -> List.reverse(acc)
-        [x, ..rest] -> toFloat(rest, sop, single, List.prepend(fbits(Num.unary(sop, Val.I32(sgn(x, 32))), single), acc))
+        [x, ..rest] -> toFloat(rest, sop, single, List.prepend(fbits(Num.unary(sop, Val.I32(Value.w(sgn(x, 32)))), single), acc))
 
 fn fconv(xs: List<Int>, sop: Int, fromSingle: Bool, toSingle: Bool, acc: List<Int>) -> List<Int>
     ? "demote or promote on each lane."
@@ -753,8 +751,8 @@ fn fconv(xs: List<Int>, sop: Int, fromSingle: Bool, toSingle: Bool, acc: List<In
         [x, ..rest] -> fconv(rest, sop, fromSingle, toSingle, List.prepend(fbits(Num.unary(sop, fval(x, fromSingle)), toSingle), acc))
 
 verify convert
-    convert(250, 1) => Val.V128(1065353216)
-    convert(248, 1065353216) => Val.V128(1)
+    convert(250, 1) => v(1065353216)
+    convert(248, 1065353216) => v(1)
 
 verify toInt
     toInt([1065353216], 64512, true, []) => [1]
@@ -783,10 +781,10 @@ fn laneOp(op: Int, k: Int, a: Val, b: Val) -> Val
         _ -> extractAt(op, k, bitsOf(a))
 
 verify binary
-    binary(23, 1, Val.V128(0), Val.I32(7)) => Val.V128(1792)
+    binary(23, 1, v(0), Val.I32(Value.w(7))) => v(1792)
 
 verify laneOp
-    laneOp(22, 1, Val.V128(1792), Val.Null) => Val.I32(7)
+    laneOp(22, 1, v(1792), Val.Null) => Val.I32(Value.w(7))
 
 fn binaryVec(op: Int, imm: Int, n: Int, b: Val) -> Val
     ? "Two-operand instructions whose first operand is a vector and whose second is a vector or a shift amount."
@@ -833,7 +831,7 @@ fn floorDiv(x: Int, d: Int) -> Int
     dv(x - umod(x, d), d)
 
 verify binaryVec
-    binaryVec(107, 0, 1, Val.I32(9)) => Val.V128(2)
+    binaryVec(107, 0, 1, Val.I32(Value.w(9))) => v(2)
 
 verify shiftWidth
     shiftWidth(205) => 64
@@ -887,9 +885,9 @@ fn swizzle(idx: List<Int>, a: Vector<Int>, acc: List<Int>) -> List<Int>
         [i, ..rest] -> swizzle(rest, a, List.prepend(Option.withDefault(Vector.get(a, i), 0), acc))
 
 verify binaryVV
-    binaryVV(81, 0, 3, 5) => Val.V128(6)
-    binaryVV(80, 0, 3, 5) => Val.V128(7)
-    binaryVV(79, 0, 3, 1) => Val.V128(2)
+    binaryVV(81, 0, 3, 5) => v(6)
+    binaryVV(80, 0, 3, 5) => v(7)
+    binaryVV(79, 0, 3, 1) => v(2)
 
 verify bitAnd
     bitAnd(6, 3) => 2
@@ -974,7 +972,7 @@ fn maskIf(c: Bool) -> Int
         false -> 0
 
 verify compareOrArith
-    compareOrArith(35, 1, 1) => Val.V128(340282366920938463463374607431768211455)
+    compareOrArith(35, 1, 1) => v(340282366920938463463374607431768211455)
 
 verify intCompare
     intCompare(37, 255, 0) => 255
@@ -1012,7 +1010,7 @@ fn fcmpAll(xs: List<Int>, ys: List<Int>, sop: Int, single: Bool, acc: List<Int>)
     ? "A scalar float comparison on each pair of lanes, all ones where it holds."
     match xs
         [] -> List.reverse(acc)
-        [x, ..rest] -> fcmpAll(rest, List.drop(ys, 1), sop, single, List.prepend(0 - Value.i32(Result.withDefault(Num.binary(sop, fval(x, single), fval(pick(ys, 0), single)), Val.I32(0))), acc))
+        [x, ..rest] -> fcmpAll(rest, List.drop(ys, 1), sop, single, List.prepend(0 - Value.i32(Result.withDefault(Num.binary(sop, fval(x, single), fval(pick(ys, 0), single)), Val.I32(Value.w(0)))), acc))
 
 verify floatCompare
     floatCompare(65, 1065353216, 1065353216) => 340282366920938463463374607431768211455
@@ -1100,8 +1098,8 @@ fn clamp(x: Int, lo: Int, hi: Int) -> Int
     Int.max(lo, Int.min(hi, x))
 
 verify intArith
-    intArith(110, 255, 1) => Val.V128(0)
-    intArith(112, 255, 1) => Val.V128(255)
+    intArith(110, 255, 1) => v(0)
+    intArith(112, 255, 1) => v(255)
 
 verify arithOf
     arithOf(213) => Option.Some(Ar(w = 64, kind = 6))
@@ -1153,7 +1151,7 @@ fn mulAll(xs: List<Int>, ys: List<Int>, acc: List<Int>) -> List<Int>
         [x, ..rest] -> mulAll(rest, List.drop(ys, 1), List.prepend(x * pick(ys, 0), acc))
 
 verify narrowOrMul
-    narrowOrMul(101, 300, 0) => Val.V128(127)
+    narrowOrMul(101, 300, 0) => v(127)
 
 verify satAll
     satAll([300, -300], -128, 127, []) => [127, -128]
@@ -1213,7 +1211,7 @@ fn pminOne(x: Int, y: Int, ltOp: Int, single: Bool, isMin: Bool) -> Int
 
 fn flt(x: Int, y: Int, ltOp: Int, single: Bool) -> Bool
     ? "x < y on float lanes."
-    Value.i32(Result.withDefault(Num.binary(ltOp, fval(x, single), fval(y, single)), Val.I32(0))) == 1
+    Value.i32(Result.withDefault(Num.binary(ltOp, fval(x, single), fval(y, single)), Val.I32(Value.w(0)))) == 1
 
 fn pickBits(c: Bool, a: Int, b: Int) -> Int
     ? "a when c holds, else b."
@@ -1222,7 +1220,7 @@ fn pickBits(c: Bool, a: Int, b: Int) -> Int
         false -> b
 
 verify floatBinary
-    floatBinary(228, 1065353216, 1065353216) => Val.V128(1073741824)
+    floatBinary(228, 1065353216, 1065353216) => v(1073741824)
 
 verify f32Zip
     f32Zip(0, 0, 146) => 0
@@ -1295,7 +1293,7 @@ fn addAll(xs: List<Int>, ys: List<Int>, acc: List<Int>) -> List<Int>
         [x, ..rest] -> addAll(rest, List.drop(ys, 1), List.prepend(x + pick(ys, 0), acc))
 
 verify ternary
-    ternary(82, Val.V128(15), Val.V128(240), Val.V128(12)) => Val.V128(252)
+    ternary(82, v(15), v(240), v(12)) => v(252)
 
 verify madd
     madd([], [], [], 148, 146, true, false, []) => []

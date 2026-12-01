@@ -7,54 +7,111 @@ module Value
         "its address on the heap; externref and anyref share one representation,"
         "so the conversions between them change nothing. A NaN keeps its bit"
         "pattern as NaN32 or NaN64, since Aver's Float cannot carry a payload."
-        "A v128 is one unsigned Int below 2^128, lane 0 in the lowest bits."
-    exposes [Val, defaultOf, i32, i64, f64v, isNull]
+        "A v128 is one unsigned Int below 2^128, lane 0 in the lowest bits,"
+        "built and read through v128 and v128Bits. Every other integer a Val"
+        "holds is a Word, a refinement over Int bounded to the i64 range, which"
+        "compiled Aver holds as one i64. A v128 stays one Int, not two words, so"
+        "that a Val stays two machine words: a larger one makes every result"
+        "that carries a Val and a Store a boxed variant, matched by borrowing,"
+        "and the Store is then copied where it was moved."
+    exposes [Val, defaultOf, i32, i64, f64v, isNull, word, w, toInt, v128, v128Bits]
+    exposes opaque [Word]
     depends [Ast]
     effects []
 
+record Word
+    value: Int
+
+fn word(n: Int) -> Result<Word, String>
+    ? "An Int in the i64 range as a word: the smart constructor."
+    match Bool.and(n >= -9223372036854775808, n <= 9223372036854775807)
+        true -> Result.Ok(Word(value = n))
+        false -> Result.Err("not an i64")
+
+verify word
+    word(-9223372036854775808) => Word(value = -9223372036854775808)
+    word(9223372036854775808) => Result.Err("not an i64")
+
+fn w(n: Int) -> Word
+    ? "An Int the caller keeps in the i64 range as a word; anything else reads as zero."
+    match word(n)
+        Result.Ok(r) -> r
+        Result.Err(_) -> Word(value = 0)
+
+verify w
+    toInt(w(-5)) => -5
+    toInt(w(9223372036854775808)) => 0
+
+fn toInt(x: Word) -> Int
+    ? "The Int a word holds."
+    x.value
+
+verify toInt
+    toInt(w(7)) => 7
+
+fn v128(n: Int) -> Val
+    ? "A v128 value of an unsigned Int below 2^128."
+    Val.V128(n)
+
+fn v128Bits(a: Val) -> Int
+    ? "The 128 bits of a v128 value as an unsigned Int; anything else reads as zero."
+    match a
+        Val.V128(n) -> n
+        _ -> 0
+
+verify v128
+    v128(5) == v128(5) => true
+    v128(5) == v128(6) => false
+
+verify v128Bits
+    v128Bits(v128(5)) => 5
+    v128Bits(v128(340282366920938463463374607431768211455)) => 340282366920938463463374607431768211455
+    v128Bits(v128(18446744073709551616)) => 18446744073709551616
+    v128Bits(Val.Null) => 0
+
 type Val
-    I32(Int)
-    I64(Int)
+    I32(Word)
+    I64(Word)
     F32(Float)
     F64(Float)
     Null
-    Ref(Int)
-    I31(Int)
-    Func(Int)
-    Host(Int)
-    NaN32(Int)
-    NaN64(Int)
+    Ref(Word)
+    I31(Word)
+    Func(Word)
+    Host(Word)
+    NaN32(Word)
+    NaN64(Word)
     V128(Int)
 
 fn defaultOf(t: ValType) -> Val
     ? "The default value of a type: zero for numbers, null for references."
     match t
-        ValType.I64 -> Val.I64(0)
+        ValType.I64 -> Val.I64(w(0))
         ValType.F32 -> Val.F32(0.0)
         ValType.F64 -> Val.F64(0.0)
         ValType.Ref(_, _) -> Val.Null
-        ValType.V128 -> Val.V128(0)
-        _ -> Val.I32(0)
+        ValType.V128 -> v128(0)
+        _ -> Val.I32(w(0))
 
 verify defaultOf
-    defaultOf(ValType.I64) => Val.I64(0)
+    defaultOf(ValType.I64) => Val.I64(w(0))
     defaultOf(ValType.Ref(true, -16)) => Val.Null
-    defaultOf(ValType.I8) => Val.I32(0)
+    defaultOf(ValType.I8) => Val.I32(w(0))
     defaultOf(ValType.F32) => Val.F32(0.0)
     defaultOf(ValType.F64) => Val.F64(0.0)
-    defaultOf(ValType.V128) => Val.V128(0)
+    defaultOf(ValType.V128) => v128(0)
 
 fn i32(v: Val) -> Int
     ? "The integer an i32 or i64 value holds; anything else reads as zero, which validation rules out."
     match v
-        Val.I32(x) -> x
-        Val.I64(x) -> x
-        Val.I31(x) -> x
+        Val.I32(x) -> toInt(x)
+        Val.I64(x) -> toInt(x)
+        Val.I31(x) -> toInt(x)
         _ -> 0
 
 verify i32
-    i32(Val.I32(-4)) => -4
-    i32(Val.I64(9)) => 9
+    i32(Val.I32(w(-4))) => -4
+    i32(Val.I64(w(9))) => 9
     i32(Val.Null) => 0
 
 fn i64(v: Val) -> Int
@@ -62,7 +119,7 @@ fn i64(v: Val) -> Int
     i32(v)
 
 verify i64
-    i64(Val.I64(-1)) => -1
+    i64(Val.I64(w(-1))) => -1
 
 fn f64v(v: Val) -> Float
     ? "The float an f32 or f64 value holds."
@@ -75,8 +132,8 @@ fn f64v(v: Val) -> Float
 
 verify f64v
     f64v(Val.F64(1.5)) => 1.5
-    f64v(Val.I32(1)) => 0.0
-    f64v(Val.NaN64(-1)) == f64v(Val.NaN64(-1)) => false
+    f64v(Val.I32(w(1))) => 0.0
+    f64v(Val.NaN64(w(-1))) == f64v(Val.NaN64(w(-1))) => false
 
 fn isNull(v: Val) -> Bool
     ? "Whether a reference is null."
@@ -86,4 +143,4 @@ fn isNull(v: Val) -> Bool
 
 verify isNull
     isNull(Val.Null) => true
-    isNull(Val.Ref(0)) => false
+    isNull(Val.Ref(w(0))) => false

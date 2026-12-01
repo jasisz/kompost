@@ -84,12 +84,12 @@ verify u64
 fn b2i(b: Bool) -> Val
     ? "A comparison result as an i32."
     match b
-        true -> Val.I32(1)
-        false -> Val.I32(0)
+        true -> Val.I32(Value.w(1))
+        false -> Val.I32(Value.w(0))
 
 verify b2i
-    b2i(true) => Val.I32(1)
-    b2i(false) => Val.I32(0)
+    b2i(true) => Val.I32(Value.w(1))
+    b2i(false) => Val.I32(Value.w(0))
 
 fn pow2(n: Int) -> Int
     ? "2^n for n at least zero; one for a negative n."
@@ -527,26 +527,26 @@ verify truncClampHi
 fn unary(op: Int, a: Val) -> Result<Val, String>
     ? "A numeric instruction that pops one operand. abs, neg and reinterpretation of a NaN work on its bits."
     match a
-        Val.NaN64(b) -> nanUnary(op, b, a)
-        Val.NaN32(b) -> nanUnary(op, b, a)
+        Val.NaN64(b) -> nanUnary(op, Value.toInt(b), a)
+        Val.NaN32(b) -> nanUnary(op, Value.toInt(b), a)
         _ -> unaryNum(op, a)
 
 fn nanUnary(op: Int, b: Int, a: Val) -> Result<Val, String>
     ? "The bit-level unaries on a NaN; anything else reads it as a plain NaN."
     match op
-        153 -> Result.Ok(Val.NaN64(Bits.and(b, 9223372036854775807)))
-        154 -> Result.Ok(Val.NaN64(Bits.xor(b, minI64)))
-        189 -> Result.Ok(Val.I64(b))
-        139 -> Result.Ok(Val.NaN32(Bits.and(b, 2147483647)))
-        140 -> Result.Ok(Val.NaN32(Bits.xor(b, -2147483648)))
-        188 -> Result.Ok(Val.I32(b))
+        153 -> Result.Ok(Val.NaN64(Value.w(Bits.and(b, 9223372036854775807))))
+        154 -> Result.Ok(Val.NaN64(Value.w(Bits.xor(b, minI64))))
+        189 -> Result.Ok(Val.I64(Value.w(b)))
+        139 -> Result.Ok(Val.NaN32(Value.w(Bits.and(b, 2147483647))))
+        140 -> Result.Ok(Val.NaN32(Value.w(Bits.xor(b, -2147483648))))
+        188 -> Result.Ok(Val.I32(Value.w(b)))
         _ -> unaryNum(op, a)
 
 verify nanUnary
-    nanUnary(154, 9221120237041090561, Val.NaN64(9221120237041090561)) => Result.Ok(Val.NaN64(-2251799813685247))
-    nanUnary(153, -1, Val.NaN64(-1)) => Result.Ok(Val.NaN64(9223372036854775807))
-    nanUnary(188, -1, Val.NaN32(-1)) => Result.Ok(Val.I32(-1))
-    nanUnary(140, 2143289345, Val.NaN32(2143289345)) => Result.Ok(Val.NaN32(-4194303))
+    nanUnary(154, 9221120237041090561, Val.NaN64(Value.w(9221120237041090561))) => Result.Ok(Val.NaN64(Value.w(-2251799813685247)))
+    nanUnary(153, -1, Val.NaN64(Value.w(-1))) => Result.Ok(Val.NaN64(Value.w(9223372036854775807)))
+    nanUnary(188, -1, Val.NaN32(Value.w(-1))) => Result.Ok(Val.I32(Value.w(-1)))
+    nanUnary(140, 2143289345, Val.NaN32(Value.w(2143289345))) => Result.Ok(Val.NaN32(Value.w(-4194303)))
 
 fn unaryNum(op: Int, a: Val) -> Result<Val, String>
     ? "A unary numeric instruction on its numeric reading."
@@ -555,8 +555,8 @@ fn unaryNum(op: Int, a: Val) -> Result<Val, String>
         false -> convert(op, a)
 
 verify unary
-    unary(69, Val.I32(0)) => Result.Ok(Val.I32(1))
-    unary(167, Val.I64(4294967297)) => Result.Ok(Val.I32(1))
+    unary(69, Val.I32(Value.w(0))) => Result.Ok(Val.I32(Value.w(1)))
+    unary(167, Val.I64(Value.w(4294967297))) => Result.Ok(Val.I32(Value.w(1)))
 
 fn unaryArith(op: Int, a: Val) -> Result<Val, String>
     ? "eqz, clz, ctz, popcnt and the f64 unaries."
@@ -565,12 +565,12 @@ fn unaryArith(op: Int, a: Val) -> Result<Val, String>
     match op
         69 -> Result.Ok(b2i(x == 0))
         80 -> Result.Ok(b2i(x == 0))
-        103 -> Result.Ok(Val.I32(clz(u32(x), 32)))
-        104 -> Result.Ok(Val.I32(ctz(u32(x), 32)))
-        105 -> Result.Ok(Val.I32(Bits.popCount(x, 32)))
-        121 -> Result.Ok(Val.I64(clz(u64(x), 64)))
-        122 -> Result.Ok(Val.I64(ctz(u64(x), 64)))
-        123 -> Result.Ok(Val.I64(Bits.popCount(x, 64)))
+        103 -> Result.Ok(Val.I32(Value.w(clz(u32(x), 32))))
+        104 -> Result.Ok(Val.I32(Value.w(ctz(u32(x), 32))))
+        105 -> Result.Ok(Val.I32(Value.w(Bits.popCount(x, 32))))
+        121 -> Result.Ok(Val.I64(Value.w(clz(u64(x), 64))))
+        122 -> Result.Ok(Val.I64(Value.w(ctz(u64(x), 64))))
+        123 -> Result.Ok(Val.I64(Value.w(Bits.popCount(x, 64))))
         153 -> Result.Ok(Val.F64(Float.abs(f)))
         154 -> Result.Ok(Val.F64(f * -1.0))
         155 -> Result.Ok(Val.F64(fceil(f)))
@@ -581,8 +581,8 @@ fn unaryArith(op: Int, a: Val) -> Result<Val, String>
         _ -> f32Unary(op, f)
 
 verify unaryArith
-    unaryArith(103, Val.I32(1)) => Result.Ok(Val.I32(31))
-    unaryArith(123, Val.I64(-1)) => Result.Ok(Val.I64(64))
+    unaryArith(103, Val.I32(Value.w(1))) => Result.Ok(Val.I32(Value.w(31)))
+    unaryArith(123, Val.I64(Value.w(-1))) => Result.Ok(Val.I64(Value.w(64)))
     unaryArith(156, Val.F64(1.5)) => Result.Ok(Val.F64(1.0))
     unaryArith(139, Val.F32(-1.0)) => Result.Ok(Val.F32(1.0))
 
@@ -591,38 +591,38 @@ fn convert(op: Int, a: Val) -> Result<Val, String>
     x = Value.i32(a)
     f = Value.f64v(a)
     match op
-        167 -> Result.Ok(Val.I32(wrap32(x)))
-        170 -> Result.Ok(Val.I32(truncTo(f, -2147483648, 2147483647)?))
-        171 -> Result.Ok(Val.I32(wrap32(truncTo(f, 0, 4294967295)?)))
-        172 -> Result.Ok(Val.I64(x))
-        173 -> Result.Ok(Val.I64(u32(x)))
-        176 -> Result.Ok(Val.I64(truncTo(f, minI64, 9223372036854775807)?))
-        177 -> Result.Ok(Val.I64(wrap64(truncTo(f, 0, maxU64)?)))
+        167 -> Result.Ok(Val.I32(Value.w(wrap32(x))))
+        170 -> Result.Ok(Val.I32(Value.w(truncTo(f, -2147483648, 2147483647)?)))
+        171 -> Result.Ok(Val.I32(Value.w(wrap32(truncTo(f, 0, 4294967295)?))))
+        172 -> Result.Ok(Val.I64(Value.w(x)))
+        173 -> Result.Ok(Val.I64(Value.w(u32(x))))
+        176 -> Result.Ok(Val.I64(Value.w(truncTo(f, minI64, 9223372036854775807)?)))
+        177 -> Result.Ok(Val.I64(Value.w(wrap64(truncTo(f, 0, maxU64)?))))
         183 -> Result.Ok(Val.F64(Float.fromInt(x)))
         184 -> Result.Ok(Val.F64(Float.fromInt(u32(x))))
         185 -> Result.Ok(Val.F64(Float.fromInt(x)))
         186 -> Result.Ok(Val.F64(Float.fromInt(u64(x))))
-        189 -> Result.Ok(Val.I64(f64ToBits(f)))
+        189 -> Result.Ok(Val.I64(Value.w(f64ToBits(f))))
         191 -> Result.Ok(f64Val(x))
-        192 -> Result.Ok(Val.I32(ext(x, 8)))
-        193 -> Result.Ok(Val.I32(ext(x, 16)))
-        194 -> Result.Ok(Val.I64(ext(x, 8)))
-        195 -> Result.Ok(Val.I64(ext(x, 16)))
-        196 -> Result.Ok(Val.I64(ext(x, 32)))
-        64514 -> Result.Ok(Val.I32(truncSat(f, -2147483648, 2147483647)))
-        64515 -> Result.Ok(Val.I32(wrap32(truncSat(f, 0, 4294967295))))
-        64518 -> Result.Ok(Val.I64(truncSat(f, minI64, 9223372036854775807)))
-        64519 -> Result.Ok(Val.I64(wrap64(truncSat(f, 0, maxU64))))
+        192 -> Result.Ok(Val.I32(Value.w(ext(x, 8))))
+        193 -> Result.Ok(Val.I32(Value.w(ext(x, 16))))
+        194 -> Result.Ok(Val.I64(Value.w(ext(x, 8))))
+        195 -> Result.Ok(Val.I64(Value.w(ext(x, 16))))
+        196 -> Result.Ok(Val.I64(Value.w(ext(x, 32))))
+        64514 -> Result.Ok(Val.I32(Value.w(truncSat(f, -2147483648, 2147483647))))
+        64515 -> Result.Ok(Val.I32(Value.w(wrap32(truncSat(f, 0, 4294967295)))))
+        64518 -> Result.Ok(Val.I64(Value.w(truncSat(f, minI64, 9223372036854775807))))
+        64519 -> Result.Ok(Val.I64(Value.w(wrap64(truncSat(f, 0, maxU64)))))
         _ -> convertF32(op, x, f)
 
 verify convert
-    convert(173, Val.I32(-1)) => Result.Ok(Val.I64(4294967295))
-    convert(172, Val.I32(-1)) => Result.Ok(Val.I64(-1))
-    convert(192, Val.I32(128)) => Result.Ok(Val.I32(-128))
-    convert(64519, Val.F64(1.0e30)) => Result.Ok(Val.I64(-1))
-    convert(189, Val.F64(1.0)) => Result.Ok(Val.I64(4607182418800017408))
-    convert(170, Val.F64(3.9)) => Result.Ok(Val.I32(3))
-    convert(178, Val.I32(1)) => Result.Ok(Val.F32(1.0))
+    convert(173, Val.I32(Value.w(-1))) => Result.Ok(Val.I64(Value.w(4294967295)))
+    convert(172, Val.I32(Value.w(-1))) => Result.Ok(Val.I64(Value.w(-1)))
+    convert(192, Val.I32(Value.w(128))) => Result.Ok(Val.I32(Value.w(-128)))
+    convert(64519, Val.F64(1.0e30)) => Result.Ok(Val.I64(Value.w(-1)))
+    convert(189, Val.F64(1.0)) => Result.Ok(Val.I64(Value.w(4607182418800017408)))
+    convert(170, Val.F64(3.9)) => Result.Ok(Val.I32(Value.w(3)))
+    convert(178, Val.I32(Value.w(1))) => Result.Ok(Val.F32(1.0))
 
 fn binary(op: Int, a: Val, b: Val) -> Result<Val, String>
     ? "A numeric instruction that pops two operands; a was pushed first. copysign touching a NaN works on bits."
@@ -631,7 +631,7 @@ fn binary(op: Int, a: Val, b: Val) -> Result<Val, String>
         false -> binaryNum(op, a, b)
 
 verify binaryNum
-    binaryNum(106, Val.I32(1), Val.I32(2)) => Result.Ok(Val.I32(3))
+    binaryNum(106, Val.I32(Value.w(1)), Val.I32(Value.w(2))) => Result.Ok(Val.I32(Value.w(3)))
 
 fn isNanVal(v: Val) -> Bool
     ? "Whether a value is a NaN with its bits kept."
@@ -647,15 +647,15 @@ fn copysignBits(op: Int, a: Val, b: Val) -> Val
         false -> f32Val(Bits.or(Bits.and(bits32(a), 2147483647), Bits.and(bits32(b), -2147483648)))
 
 verify isNanVal
-    isNanVal(Val.NaN32(1)) => true
+    isNanVal(Val.NaN32(Value.w(1))) => true
     isNanVal(Val.F32(1.0)) => false
 
 verify copysignBits
-    copysignBits(166, Val.NaN64(9221120237041090561), Val.F64(-1.0)) => Val.NaN64(-2251799813685247)
-    copysignBits(152, Val.F32(2.0), Val.NaN32(-4194304)) => Val.F32(-2.0)
+    copysignBits(166, Val.NaN64(Value.w(9221120237041090561)), Val.F64(-1.0)) => Val.NaN64(Value.w(-2251799813685247))
+    copysignBits(152, Val.F32(2.0), Val.NaN32(Value.w(-4194304))) => Val.F32(-2.0)
 
 verify unaryNum
-    unaryNum(69, Val.I32(0)) => Result.Ok(Val.I32(1))
+    unaryNum(69, Val.I32(Value.w(0))) => Result.Ok(Val.I32(Value.w(1)))
 
 fn binaryNum(op: Int, a: Val, b: Val) -> Result<Val, String>
     ? "A binary numeric instruction on the numeric readings."
@@ -664,9 +664,9 @@ fn binaryNum(op: Int, a: Val, b: Val) -> Result<Val, String>
         false -> binArith(op, a, b)
 
 verify binary
-    binary(72, Val.I32(-1), Val.I32(0)) => Result.Ok(Val.I32(1))
-    binary(73, Val.I32(-1), Val.I32(0)) => Result.Ok(Val.I32(0))
-    binary(106, Val.I32(2147483647), Val.I32(1)) => Result.Ok(Val.I32(-2147483648))
+    binary(72, Val.I32(Value.w(-1)), Val.I32(Value.w(0))) => Result.Ok(Val.I32(Value.w(1)))
+    binary(73, Val.I32(Value.w(-1)), Val.I32(Value.w(0))) => Result.Ok(Val.I32(Value.w(0)))
+    binary(106, Val.I32(Value.w(2147483647)), Val.I32(Value.w(1))) => Result.Ok(Val.I32(Value.w(-2147483648)))
 
 fn compare(op: Int, a: Val, b: Val) -> Result<Val, String>
     ? "The integer and f64 comparisons."
@@ -677,9 +677,9 @@ fn compare(op: Int, a: Val, b: Val) -> Result<Val, String>
         false -> fcmp(op, Value.f64v(a), Value.f64v(b))
 
 verify compare
-    compare(81, Val.I64(3), Val.I64(3)) => Result.Ok(Val.I32(1))
-    compare(99, Val.F64(1.0), Val.F64(2.0)) => Result.Ok(Val.I32(1))
-    compare(94, Val.F32(1.5), Val.F32(1.0)) => Result.Ok(Val.I32(1))
+    compare(81, Val.I64(Value.w(3)), Val.I64(Value.w(3))) => Result.Ok(Val.I32(Value.w(1)))
+    compare(99, Val.F64(1.0), Val.F64(2.0)) => Result.Ok(Val.I32(Value.w(1)))
+    compare(94, Val.F32(1.5), Val.F32(1.0)) => Result.Ok(Val.I32(Value.w(1)))
 
 fn icmp(op: Int, x: Int, y: Int) -> Bool
     ? "An integer comparison; opcodes 70-79 are i32 and 81-90 the same for i64."
@@ -723,9 +723,9 @@ fn fcmp(op: Int, x: Float, y: Float) -> Result<Val, String>
         _ -> fcmpF32(op, x, y)
 
 verify fcmp
-    fcmp(98, nan(), nan()) => Result.Ok(Val.I32(1))
-    fcmp(97, nan(), nan()) => Result.Ok(Val.I32(0))
-    fcmp(91, 1.0, 1.0) => Result.Ok(Val.I32(1))
+    fcmp(98, nan(), nan()) => Result.Ok(Val.I32(Value.w(1)))
+    fcmp(97, nan(), nan()) => Result.Ok(Val.I32(Value.w(0)))
+    fcmp(91, 1.0, 1.0) => Result.Ok(Val.I32(Value.w(1)))
 
 fn binArith(op: Int, a: Val, b: Val) -> Result<Val, String>
     ? "i32 arithmetic (106-120), i64 arithmetic (124-138) and f64 arithmetic (160-166)."
@@ -734,7 +734,7 @@ fn binArith(op: Int, a: Val, b: Val) -> Result<Val, String>
         false -> binArithHigh(op, a, b)
 
 verify binArith
-    binArith(108, Val.I32(65536), Val.I32(65536)) => Result.Ok(Val.I32(0))
+    binArith(108, Val.I32(Value.w(65536)), Val.I32(Value.w(65536))) => Result.Ok(Val.I32(Value.w(0)))
 
 fn binArithHigh(op: Int, a: Val, b: Val) -> Result<Val, String>
     ? "i64 or f64 arithmetic."
@@ -743,55 +743,55 @@ fn binArithHigh(op: Int, a: Val, b: Val) -> Result<Val, String>
         false -> f64Arith(op, Value.f64v(a), Value.f64v(b))
 
 verify binArithHigh
-    binArithHigh(124, Val.I64(9223372036854775807), Val.I64(1)) => Result.Ok(Val.I64(-9223372036854775808))
+    binArithHigh(124, Val.I64(Value.w(9223372036854775807)), Val.I64(Value.w(1))) => Result.Ok(Val.I64(Value.w(-9223372036854775808)))
     binArithHigh(160, Val.F64(1.5), Val.F64(2.0)) => Result.Ok(Val.F64(3.5))
 
 fn i32Arith(op: Int, x: Int, y: Int) -> Result<Val, String>
     ? "The i32 arithmetic and bitwise operations."
     k = Bits.and(y, 31)
     match op
-        106 -> Result.Ok(Val.I32(wrap32(x + y)))
-        107 -> Result.Ok(Val.I32(wrap32(x - y)))
-        108 -> Result.Ok(Val.I32(wrap32(x * y)))
+        106 -> Result.Ok(Val.I32(Value.w(wrap32(x + y))))
+        107 -> Result.Ok(Val.I32(Value.w(wrap32(x - y))))
+        108 -> Result.Ok(Val.I32(Value.w(wrap32(x * y))))
         109 -> Result.Ok(wrapI32(divS(x, y, -2147483648)?))
         110 -> Result.Ok(wrapI32(divU(u32(x), u32(y))?))
         111 -> Result.Ok(wrapI32(remS(x, y)?))
         112 -> Result.Ok(wrapI32(remU(u32(x), u32(y))?))
-        113 -> Result.Ok(Val.I32(Bits.and(x, y)))
-        114 -> Result.Ok(Val.I32(Bits.or(x, y)))
-        115 -> Result.Ok(Val.I32(Bits.xor(x, y)))
-        116 -> Result.Ok(Val.I32(wrap32(x * pow2(k))))
-        117 -> Result.Ok(Val.I32(shr(x, k)))
-        118 -> Result.Ok(Val.I32(wrap32(shr(u32(x), k))))
-        119 -> Result.Ok(Val.I32(wrap32(rotl(u32(x), k, 32))))
-        120 -> Result.Ok(Val.I32(wrap32(rotl(u32(x), Bits.and(32 - k, 31), 32))))
+        113 -> Result.Ok(Val.I32(Value.w(Bits.and(x, y))))
+        114 -> Result.Ok(Val.I32(Value.w(Bits.or(x, y))))
+        115 -> Result.Ok(Val.I32(Value.w(Bits.xor(x, y))))
+        116 -> Result.Ok(Val.I32(Value.w(wrap32(x * pow2(k)))))
+        117 -> Result.Ok(Val.I32(Value.w(shr(x, k))))
+        118 -> Result.Ok(Val.I32(Value.w(wrap32(shr(u32(x), k)))))
+        119 -> Result.Ok(Val.I32(Value.w(wrap32(rotl(u32(x), k, 32)))))
+        120 -> Result.Ok(Val.I32(Value.w(wrap32(rotl(u32(x), Bits.and(32 - k, 31), 32)))))
         _ -> Result.Err("unsupported numeric instruction {op}")
 
 verify i32Arith
     i32Arith(109, 7, 0) => Result.Err("integer divide by zero")
     i32Arith(109, -2147483648, -1) => Result.Err("integer overflow")
-    i32Arith(110, -1, 2) => Result.Ok(Val.I32(2147483647))
-    i32Arith(111, -7, 2) => Result.Ok(Val.I32(-1))
-    i32Arith(111, -2147483648, -1) => Result.Ok(Val.I32(0))
-    i32Arith(116, 1, 33) => Result.Ok(Val.I32(2))
-    i32Arith(118, -1, 28) => Result.Ok(Val.I32(15))
-    i32Arith(117, -16, 2) => Result.Ok(Val.I32(-4))
-    i32Arith(120, 1, 1) => Result.Ok(Val.I32(-2147483648))
-    i32Arith(119, -2147483648, 1) => Result.Ok(Val.I32(1))
+    i32Arith(110, -1, 2) => Result.Ok(Val.I32(Value.w(2147483647)))
+    i32Arith(111, -7, 2) => Result.Ok(Val.I32(Value.w(-1)))
+    i32Arith(111, -2147483648, -1) => Result.Ok(Val.I32(Value.w(0)))
+    i32Arith(116, 1, 33) => Result.Ok(Val.I32(Value.w(2)))
+    i32Arith(118, -1, 28) => Result.Ok(Val.I32(Value.w(15)))
+    i32Arith(117, -16, 2) => Result.Ok(Val.I32(Value.w(-4)))
+    i32Arith(120, 1, 1) => Result.Ok(Val.I32(Value.w(-2147483648)))
+    i32Arith(119, -2147483648, 1) => Result.Ok(Val.I32(Value.w(1)))
 
 fn wrapI32(x: Int) -> Val
     ? "A wrapped i32 value."
-    Val.I32(wrap32(x))
+    Val.I32(Value.w(wrap32(x)))
 
 verify wrapI32
-    wrapI32(4294967295) => Val.I32(-1)
+    wrapI32(4294967295) => Val.I32(Value.w(-1))
 
 fn wrapI64(x: Int) -> Val
     ? "A wrapped i64 value."
-    Val.I64(wrap64(x))
+    Val.I64(Value.w(wrap64(x)))
 
 verify wrapI64
-    wrapI64(18446744073709551615) => Val.I64(-1)
+    wrapI64(18446744073709551615) => Val.I64(Value.w(-1))
 
 fn divS(x: Int, y: Int, min: Int) -> Result<Int, String>
     ? "Signed division, trapping on zero and on min / -1."
@@ -844,30 +844,30 @@ fn i64Arith(op: Int, x: Int, y: Int) -> Result<Val, String>
     ? "The i64 arithmetic and bitwise operations."
     k = Bits.and(y, 63)
     match op
-        124 -> Result.Ok(Val.I64(wrap64(x + y)))
-        125 -> Result.Ok(Val.I64(wrap64(x - y)))
-        126 -> Result.Ok(Val.I64(wrap64(x * y)))
+        124 -> Result.Ok(Val.I64(Value.w(wrap64(x + y))))
+        125 -> Result.Ok(Val.I64(Value.w(wrap64(x - y))))
+        126 -> Result.Ok(Val.I64(Value.w(wrap64(x * y))))
         127 -> Result.Ok(wrapI64(divS(x, y, minI64)?))
         128 -> Result.Ok(wrapI64(divU(u64(x), u64(y))?))
         129 -> Result.Ok(wrapI64(remS(x, y)?))
         130 -> Result.Ok(wrapI64(remU(u64(x), u64(y))?))
-        131 -> Result.Ok(Val.I64(Bits.and(x, y)))
-        132 -> Result.Ok(Val.I64(Bits.or(x, y)))
-        133 -> Result.Ok(Val.I64(Bits.xor(x, y)))
-        134 -> Result.Ok(Val.I64(wrap64(x * pow2(k))))
-        135 -> Result.Ok(Val.I64(shr(x, k)))
-        136 -> Result.Ok(Val.I64(wrap64(shr(u64(x), k))))
-        137 -> Result.Ok(Val.I64(wrap64(rotl(u64(x), k, 64))))
-        138 -> Result.Ok(Val.I64(wrap64(rotl(u64(x), Bits.and(64 - k, 63), 64))))
+        131 -> Result.Ok(Val.I64(Value.w(Bits.and(x, y))))
+        132 -> Result.Ok(Val.I64(Value.w(Bits.or(x, y))))
+        133 -> Result.Ok(Val.I64(Value.w(Bits.xor(x, y))))
+        134 -> Result.Ok(Val.I64(Value.w(wrap64(x * pow2(k)))))
+        135 -> Result.Ok(Val.I64(Value.w(shr(x, k))))
+        136 -> Result.Ok(Val.I64(Value.w(wrap64(shr(u64(x), k)))))
+        137 -> Result.Ok(Val.I64(Value.w(wrap64(rotl(u64(x), k, 64)))))
+        138 -> Result.Ok(Val.I64(Value.w(wrap64(rotl(u64(x), Bits.and(64 - k, 63), 64)))))
         _ -> Result.Err("unsupported numeric instruction {op}")
 
 verify i64Arith
-    i64Arith(126, 4294967296, 4294967296) => Result.Ok(Val.I64(0))
-    i64Arith(136, -1, 60) => Result.Ok(Val.I64(15))
-    i64Arith(128, -1, 2) => Result.Ok(Val.I64(9223372036854775807))
-    i64Arith(134, 1, 63) => Result.Ok(Val.I64(-9223372036854775808))
+    i64Arith(126, 4294967296, 4294967296) => Result.Ok(Val.I64(Value.w(0)))
+    i64Arith(136, -1, 60) => Result.Ok(Val.I64(Value.w(15)))
+    i64Arith(128, -1, 2) => Result.Ok(Val.I64(Value.w(9223372036854775807)))
+    i64Arith(134, 1, 63) => Result.Ok(Val.I64(Value.w(-9223372036854775808)))
     i64Arith(127, 1, 0) => Result.Err("integer divide by zero")
-    i64Arith(137, -9223372036854775808, 1) => Result.Ok(Val.I64(1))
+    i64Arith(137, -9223372036854775808, 1) => Result.Ok(Val.I64(Value.w(1)))
 
 fn f64Arith(op: Int, x: Float, y: Float) -> Result<Val, String>
     ? "f64 arithmetic; f32 arithmetic is not supported."
@@ -1127,33 +1127,33 @@ fn fcmpF32(op: Int, x: Float, y: Float) -> Result<Val, String>
         _ -> Result.Err("unsupported numeric instruction {op}")
 
 verify fcmpF32
-    fcmpF32(93, 1.0, 2.0) => Result.Ok(Val.I32(1))
+    fcmpF32(93, 1.0, 2.0) => Result.Ok(Val.I32(Value.w(1)))
     fcmpF32(1, 1.0, 2.0) => Result.Err("unsupported numeric instruction 1")
 
 fn convertF32(op: Int, x: Int, f: Float) -> Result<Val, String>
     ? "Conversions to and from f32."
     match op
-        168 -> Result.Ok(Val.I32(truncTo(f, -2147483648, 2147483647)?))
-        169 -> Result.Ok(Val.I32(wrap32(truncTo(f, 0, 4294967295)?)))
-        174 -> Result.Ok(Val.I64(truncTo(f, minI64, 9223372036854775807)?))
-        175 -> Result.Ok(Val.I64(wrap64(truncTo(f, 0, maxU64)?)))
+        168 -> Result.Ok(Val.I32(Value.w(truncTo(f, -2147483648, 2147483647)?)))
+        169 -> Result.Ok(Val.I32(Value.w(wrap32(truncTo(f, 0, 4294967295)?))))
+        174 -> Result.Ok(Val.I64(Value.w(truncTo(f, minI64, 9223372036854775807)?)))
+        175 -> Result.Ok(Val.I64(Value.w(wrap64(truncTo(f, 0, maxU64)?))))
         178 -> Result.Ok(Val.F32(intToF32(x)))
         179 -> Result.Ok(Val.F32(intToF32(u32(x))))
         180 -> Result.Ok(Val.F32(intToF32(x)))
         181 -> Result.Ok(Val.F32(intToF32(u64(x))))
         182 -> Result.Ok(f32v(f))
         187 -> Result.Ok(Val.F64(f))
-        188 -> Result.Ok(Val.I32(f32ToBits(f)))
+        188 -> Result.Ok(Val.I32(Value.w(f32ToBits(f))))
         190 -> Result.Ok(f32Val(x))
-        64512 -> Result.Ok(Val.I32(truncSat(f, -2147483648, 2147483647)))
-        64513 -> Result.Ok(Val.I32(wrap32(truncSat(f, 0, 4294967295))))
-        64516 -> Result.Ok(Val.I64(truncSat(f, minI64, 9223372036854775807)))
-        64517 -> Result.Ok(Val.I64(wrap64(truncSat(f, 0, maxU64))))
+        64512 -> Result.Ok(Val.I32(Value.w(truncSat(f, -2147483648, 2147483647))))
+        64513 -> Result.Ok(Val.I32(Value.w(wrap32(truncSat(f, 0, 4294967295)))))
+        64516 -> Result.Ok(Val.I64(Value.w(truncSat(f, minI64, 9223372036854775807))))
+        64517 -> Result.Ok(Val.I64(Value.w(wrap64(truncSat(f, 0, maxU64)))))
         _ -> Result.Err("unsupported numeric instruction {op}")
 
 verify convertF32
     convertF32(179, -1, 0.0) => Result.Ok(Val.F32(4294967296.0))
-    convertF32(188, 0, 1.0) => Result.Ok(Val.I32(1065353216))
+    convertF32(188, 0, 1.0) => Result.Ok(Val.I32(Value.w(1065353216)))
     convertF32(190, 1065353216, 0.0) => Result.Ok(Val.F32(1.0))
     convertF32(182, 0, 0.1) => Result.Ok(Val.F32(0.10000000149011612))
     convertF32(168, 0, 2147483648.0) => Result.Err("integer overflow")
@@ -1165,43 +1165,43 @@ fn f64Val(b: Int) -> Val
     ? "The f64 value of a 64-bit pattern, keeping a NaN's bits."
     u = u64(wrap64(b))
     match Bool.and(Bits.and(shr(u, 52), 2047) == 2047, Bits.and(u, 4503599627370495) != 0)
-        true -> Val.NaN64(wrap64(b))
+        true -> Val.NaN64(Value.w(wrap64(b)))
         false -> Val.F64(f64FromBits(wrap64(b)))
 
 fn f32Val(b: Int) -> Val
     ? "The f32 value of a 32-bit pattern, keeping a NaN's bits."
     u = u32(b)
     match Bool.and(Bits.and(shr(u, 23), 255) == 255, Bits.and(u, 8388607) != 0)
-        true -> Val.NaN32(wrap32(b))
+        true -> Val.NaN32(Value.w(wrap32(b)))
         false -> Val.F32(f32FromBits(b))
 
 fn bits64(v: Val) -> Int
     ? "The bit pattern of an f64 value."
     match v
-        Val.NaN64(b) -> b
+        Val.NaN64(b) -> Value.toInt(b)
         _ -> f64ToBits(Value.f64v(v))
 
 fn bits32(v: Val) -> Int
     ? "The bit pattern of an f32 value."
     match v
-        Val.NaN32(b) -> b
+        Val.NaN32(b) -> Value.toInt(b)
         _ -> f32ToBits(Value.f64v(v))
 
 verify f64Val
     f64Val(4607182418800017408) => Val.F64(1.0)
-    f64Val(-1) => Val.NaN64(-1)
-    f64Val(18446744073709551615) => Val.NaN64(-1)
+    f64Val(-1) => Val.NaN64(Value.w(-1))
+    f64Val(18446744073709551615) => Val.NaN64(Value.w(-1))
     f64Val(9218868437227405312) => Val.F64(inf())
 
 verify f32Val
     f32Val(1065353216) => Val.F32(1.0)
-    f32Val(4294967295) => Val.NaN32(-1)
+    f32Val(4294967295) => Val.NaN32(Value.w(-1))
     f32Val(2139095040) => Val.F32(inf())
 
 verify bits64
-    bits64(Val.NaN64(-3)) => -3
+    bits64(Val.NaN64(Value.w(-3))) => -3
     bits64(Val.F64(1.0)) => 4607182418800017408
 
 verify bits32
-    bits32(Val.NaN32(-3)) => -3
+    bits32(Val.NaN32(Value.w(-3))) => -3
     bits32(Val.F32(1.0)) => 1065353216

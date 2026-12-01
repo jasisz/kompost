@@ -60,13 +60,13 @@ fn showAll(vs: List<Val>, acc: List<String>) -> List<String>
         [v, ..rest] -> showAll(rest, List.prepend(show(v), acc))
 
 verify showAll
-    showAll([Val.I32(1), Val.Null], []) => ["1", ""]
+    showAll([Val.I32(Value.w(1)), Val.Null], []) => ["1", ""]
 
 fn show(v: Val) -> String
     ? "A value as text."
     match v
-        Val.I32(n) -> "{n}"
-        Val.I64(n) -> "{n}"
+        Val.I32(n) -> "{Value.toInt(n)}"
+        Val.I64(n) -> "{Value.toInt(n)}"
         Val.F64(d) -> "{d}"
         Val.F32(d) -> showF32(d)
         Val.NaN32(_) -> "nan"
@@ -74,8 +74,8 @@ fn show(v: Val) -> String
         _ -> ""
 
 verify show
-    show(Val.I64(-3)) => "-3"
-    show(Val.Ref(2)) => ""
+    show(Val.I64(Value.w(-3))) => "-3"
+    show(Val.Ref(Value.w(2))) => ""
 
 fn compileFiles(paths: List<String>) -> Result<List<Val>, String>
     ? "Prints the Native module compiled from wasm files (see bin/aot); a file that does not load is left out."
@@ -206,12 +206,12 @@ fn scriptArgs(args: List<String>, acc: List<Val>) -> List<Val>
 fn scriptArg(parts: List<String>) -> Val
     ? "One argument: i32:, i64:, f32:, f64: or v128: and its bits as an unsigned number, null, or extern: and a host value."
     match parts
-        ["i32", n] -> Val.I32(Num.wrap32(bitsOf(n)))
-        ["i64", n] -> Val.I64(Num.wrap64(bitsOf(n)))
+        ["i32", n] -> Val.I32(Value.w(Num.wrap32(bitsOf(n))))
+        ["i64", n] -> Val.I64(Value.w(Num.wrap64(bitsOf(n))))
         ["f32", n] -> Num.f32Val(bitsOf(n))
         ["f64", n] -> Num.f64Val(bitsOf(n))
-        ["v128", n] -> Val.V128(bitsOf(n))
-        ["extern", n] -> Val.Host(bitsOf(n))
+        ["v128", n] -> Value.v128(bitsOf(n))
+        ["extern", n] -> Val.Host(Value.w(bitsOf(n)))
         _ -> Val.Null
 
 fn bitsOf(n: String) -> Int
@@ -227,35 +227,35 @@ fn bitsAll(vs: List<Val>, acc: List<String>) -> List<String>
 fn bitsText(v: Val) -> String
     ? "A value as its type and bit pattern: numbers unsigned, references by kind."
     match v
-        Val.I32(n) -> "i32:{Num.u32(n)}"
-        Val.I64(n) -> "i64:{Num.u64(n)}"
+        Val.I32(n) -> "i32:{Num.u32(Value.toInt(n))}"
+        Val.I64(n) -> "i64:{Num.u64(Value.toInt(n))}"
         Val.F32(_) -> "f32:{Num.bits32(v)}"
         Val.NaN32(_) -> "f32:{Num.bits32(v)}"
         Val.F64(_) -> "f64:{Num.bits64(v)}"
         Val.NaN64(_) -> "f64:{Num.bits64(v)}"
-        Val.V128(n) -> "v128:{n}"
+        Val.V128(_) -> "v128:{Value.v128Bits(v)}"
         Val.Null -> "null"
-        Val.Host(n) -> "extern:{n}"
+        Val.Host(n) -> "extern:{Value.toInt(n)}"
         Val.Func(_) -> "func"
         _ -> "ref"
 
 verify scriptArg
-    scriptArg(["i32", "4294967295"]) => Val.I32(-1)
-    scriptArg(["v128", "5"]) => Val.V128(5)
+    scriptArg(["i32", "4294967295"]) => Val.I32(Value.w(-1))
+    scriptArg(["v128", "5"]) => Value.v128(5)
     scriptArg(["null"]) => Val.Null
 
 verify bitsOf
     bitsOf("x") => 0
 
 verify bitsAll
-    bitsAll([Val.I32(-1), Val.Null], []) => ["i32:4294967295", "null"]
+    bitsAll([Val.I32(Value.w(-1)), Val.Null], []) => ["i32:4294967295", "null"]
 
 verify bitsText
     bitsText(Val.F32(1.0)) => "f32:1065353216"
-    bitsText(Val.Ref(3)) => "ref"
+    bitsText(Val.Ref(Value.w(3))) => "ref"
 
 verify scriptArgs
-    scriptArgs(["i64:1", "extern:2"], []) => [Val.I64(1), Val.Host(2)]
+    scriptArgs(["i64:1", "extern:2"], []) => [Val.I64(Value.w(1)), Val.Host(Value.w(2))]
 
 fn runFileStore(path: String, entry: String, args: List<String>, pargs: List<String>) -> Result<Ran, String>
     ? "Like runFile, keeping the store the run ends with."
@@ -271,7 +271,7 @@ fn runFileStore(path: String, entry: String, args: List<String>, pargs: List<Str
 fn statsOf(r: Result<Ran, String>) -> Result<List<Val>, String>
     ? "How many instructions ran and how many objects the heap ends with, as results to print."
     match r
-        Result.Ok(ran) -> Result.Ok([Val.I64(ran.s.steps), Val.I64(ran.s.heap.live), Val.I64(ran.s.heap.next)])
+        Result.Ok(ran) -> Result.Ok([Val.I64(Value.w(ran.s.steps)), Val.I64(Value.w(ran.s.heap.live)), Val.I64(Value.w(ran.s.heap.next))])
         Result.Err(e) -> Result.Err(e)
 
 fn runStart(ready: Ready, start: Int, pargs: List<String>) -> Result<Store, String>
@@ -311,14 +311,14 @@ fn argOf(t: ValType, a: String) -> Val
     ? "An argument read as a value of type t: integers wrap to their width, so -1 and 4294967295 are the same i32."
     n = Result.withDefault(Int.fromString(a), 0)
     match t
-        ValType.I64 -> Val.I64(Num.wrap64(n))
+        ValType.I64 -> Val.I64(Value.w(Num.wrap64(n)))
         ValType.F64 -> Val.F64(Result.withDefault(Float.fromString(a), Float.fromInt(n)))
-        _ -> Val.I32(Num.wrap32(n))
+        _ -> Val.I32(Value.w(Num.wrap32(n)))
 
 verify argOf
-    argOf(ValType.I64, "5") => Val.I64(5)
-    argOf(ValType.I32, "x") => Val.I32(0)
-    argOf(ValType.I32, "4294967295") => Val.I32(-1)
+    argOf(ValType.I64, "5") => Val.I64(Value.w(5))
+    argOf(ValType.I32, "x") => Val.I32(Value.w(0))
+    argOf(ValType.I32, "4294967295") => Val.I32(Value.w(-1))
     argOf(ValType.F64, "1.5") => Val.F64(1.5)
 
 record Ran
@@ -397,7 +397,7 @@ fn averCall(x: Inst, nm: String, args: List<Val>, s: Store, pargs: List<String>)
     ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match nm
         "console_print" -> consolePrint(args, s)
-        "args_len" -> Result.Ok(Ran(vs = [Val.I64(List.len(pargs))], s = s))
+        "args_len" -> Result.Ok(Ran(vs = [Val.I64(Value.w(List.len(pargs)))], s = s))
         "args_get" -> argGet(x, args, s, pargs)
         "disk_read_bytes_at" -> diskRead(x, args, s, pargs)
         "disk_size" -> diskSize(x, args, s, pargs)
@@ -435,13 +435,13 @@ fn viaMemory(x: Inst, s: Store, bs: List<Int>, export: String, pargs: List<Strin
     n = List.len(bs)
     fi = Result.fromOption(Exec.exportFunc(x.m, export), "module has no {export}")?
     s2 = Store.update(s, mem = Exec.writeMem(s.mem, 0, bs), pages = Int.max(s.pages, pagesFor(n)))
-    drive(x, Exec.invoke(x, s2, fi, [Val.I32(n)]), pargs)
+    drive(x, Exec.invoke(x, s2, fi, [Val.I32(Value.w(n))]), pargs)
 
 fn diskRead(x: Inst, args: List<Val>, s: Store, pargs: List<String>) -> Result<Ran, String>
     ? "Disk.readBytesAt: the path is a guest string, the offset and length are Aver Ints; the answer is the module's own Result of Bytes, built through its factories."
     ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match args
-        [Val.Ref(p), off, len, .._] -> diskReadAt(x, textAt(s, p)?, guestInt(s, off)?, guestInt(s, len)?, s, pargs)
+        [Val.Ref(p), off, len, .._] -> diskReadAt(x, textAt(s, Value.toInt(p))?, guestInt(s, off)?, guestInt(s, len)?, s, pargs)
         _ -> Result.Err("disk_read_bytes_at: unexpected arguments")
 
 fn diskReadAt(x: Inst, path: String, off: Int, len: Int, s: Store, pargs: List<String>) -> Result<Ran, String>
@@ -457,7 +457,7 @@ fn bytesViaMemory(x: Inst, s: Store, b: Bytes, pargs: List<String>) -> Result<Ra
     n = Bytes.len(b)
     fi = Result.fromOption(Exec.exportFunc(x.m, "__rt_result_bytes_string_ok_from_lm"), "module has no __rt_result_bytes_string_ok_from_lm")?
     s2 = Store.update(s, mem = Mem.writeBytes(s.mem, 0, b), pages = Int.max(s.pages, pagesFor(n)))
-    drive(x, Exec.invoke(x, s2, fi, [Val.I32(n)]), pargs)
+    drive(x, Exec.invoke(x, s2, fi, [Val.I32(Value.w(n))]), pargs)
 
 fn diskErr(x: Inst, s: Store, e: String, pargs: List<String>) -> Result<Ran, String>
     ? "The guest's Result.Err of a host message, for a byte read."
@@ -480,7 +480,7 @@ fn diskSize(x: Inst, args: List<Val>, s: Store, pargs: List<String>) -> Result<R
     ? "Disk.size: the path is a guest string; the answer is the module's Result of Int."
     ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match args
-        [Val.Ref(p), .._] -> diskSizeOf(x, textAt(s, p)?, s, pargs)
+        [Val.Ref(p), .._] -> diskSizeOf(x, textAt(s, Value.toInt(p))?, s, pargs)
         _ -> Result.Err("disk_size: unexpected arguments")
 
 fn diskSizeOf(x: Inst, path: String, s: Store, pargs: List<String>) -> Result<Ran, String>
@@ -493,14 +493,14 @@ fn diskSizeOf(x: Inst, path: String, s: Store, pargs: List<String>) -> Result<Ra
 fn intOk(x: Inst, s: Store, n: Int, pargs: List<String>) -> Result<Ran, String>
     ? "Result.Ok of a guest Int, made by the module's __rt_aint_from_i64."
     ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
-    r = callExport(x, s, "__rt_aint_from_i64", [Val.I64(n)], pargs)?
+    r = callExport(x, s, "__rt_aint_from_i64", [Val.I64(Value.w(n))], pargs)?
     callExport(x, r.s, "__rt_result_int_string_ok", r.vs, pargs)
 
 fn diskWrite(x: Inst, args: List<Val>, s: Store, pargs: List<String>, append: Bool) -> Result<Ran, String>
     ? "Disk.writeBytes and Disk.appendBytes: a guest path and guest Bytes; the answer is the module's Result of Unit."
     ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match args
-        [Val.Ref(p), b, .._] -> diskWriteTo(x, textAt(s, p)?, bytesAt(s, b)?, append, s, pargs)
+        [Val.Ref(p), b, .._] -> diskWriteTo(x, textAt(s, Value.toInt(p))?, bytesAt(s, b)?, append, s, pargs)
         _ -> Result.Err("disk_write_bytes: unexpected arguments")
 
 fn diskWriteTo(x: Inst, path: String, b: Bytes, append: Bool, s: Store, pargs: List<String>) -> Result<Ran, String>
@@ -520,7 +520,7 @@ fn writeOrAppend(path: String, b: Bytes, append: Bool) -> Result<Unit, String>
 fn bytesAt(s: Store, v: Val) -> Result<Bytes, String>
     ? "Guest Bytes: an array of octets, or a view (array, start, length) of one."
     match v
-        Val.Ref(a) -> bytesOfRef(s, a)
+        Val.Ref(a) -> bytesOfRef(s, Value.toInt(a))
         _ -> Result.Err("payload must be Bytes")
 
 fn bytesOfRef(s: Store, a: Int) -> Result<Bytes, String>
@@ -532,7 +532,7 @@ fn bytesOfRef(s: Store, a: Int) -> Result<Bytes, String>
 fn bytesView(s: Store, o: Obj) -> Result<Bytes, String>
     ? "The octets a view (array, start, length) shows."
     match Kompost.fieldAt(o, 0)
-        Val.Ref(a) -> viewOctets(Kompost.arr(s.heap, a), Value.i32(Kompost.fieldAt(o, 1)), Value.i32(Kompost.fieldAt(o, 2)))
+        Val.Ref(a) -> viewOctets(Kompost.arr(s.heap, Value.toInt(a)), Value.i32(Kompost.fieldAt(o, 1)), Value.i32(Kompost.fieldAt(o, 2)))
         _ -> Result.Err("payload must be Bytes")
 
 fn viewOctets(arr: Option<Arr>, start: Int, len: Int) -> Result<Bytes, String>
@@ -547,8 +547,8 @@ verify viewOctets
 fn guestInt(s: Store, v: Val) -> Result<Int, String>
     ? "An Aver Int as the guest holds it: a struct of a small value, a magnitude for big ones, and a sign. Only small ones are needed for offsets and lengths."
     match v
-        Val.Ref(a) -> guestIntOf(Kompost.get(s.heap, a))
-        Val.I64(n) -> Result.Ok(n)
+        Val.Ref(a) -> guestIntOf(Kompost.get(s.heap, Value.toInt(a)))
+        Val.I64(n) -> Result.Ok(Value.toInt(n))
         _ -> Result.Err("not an Int")
 
 fn guestIntOf(o: Obj) -> Result<Int, String>
@@ -561,12 +561,12 @@ fn guestIntOf(o: Obj) -> Result<Int, String>
 fn guestSmall(small: Option<Val>, mag: Option<Val>) -> Result<Int, String>
     ? "The small value, when there is no magnitude."
     match mag
-        Option.Some(Val.Null) -> Result.Ok(Value.i64(Option.withDefault(small, Val.I64(0))))
+        Option.Some(Val.Null) -> Result.Ok(Value.i64(Option.withDefault(small, Val.I64(Value.w(0)))))
         _ -> Result.Err("Int too large for an offset")
 
 verify guestSmall
-    guestSmall(Option.Some(Val.I64(7)), Option.Some(Val.Null)) => Result.Ok(7)
-    guestSmall(Option.Some(Val.I64(7)), Option.Some(Val.Ref(1))) => Result.Err("Int too large for an offset")
+    guestSmall(Option.Some(Val.I64(Value.w(7))), Option.Some(Val.Null)) => Result.Ok(7)
+    guestSmall(Option.Some(Val.I64(Value.w(7))), Option.Some(Val.Ref(Value.w(1)))) => Result.Err("Int too large for an offset")
 
 fn pagesFor(n: Int) -> Int
     ? "The pages of 64 KiB needed to hold n octets."
@@ -580,7 +580,7 @@ fn consolePrint(args: List<Val>, s: Store) -> Result<Ran, String>
     ? "Prints the string its first argument refers to."
     ! [Console.print, Disk.readBytesAt, Disk.size, Disk.writeBytes, Disk.appendBytes]
     match args
-        [Val.Ref(a), .._] -> printText(textAt(s, a)?, s)
+        [Val.Ref(a), .._] -> printText(textAt(s, Value.toInt(a))?, s)
         _ -> printText("", s)
 
 fn printText(t: String, s: Store) -> Result<Ran, String>
@@ -602,17 +602,17 @@ fn octetsOf(vs: List<Val>, acc: List<Int>) -> List<Int>
         [v, ..rest] -> octetsOf(rest, List.prepend(Value.i32(v), acc))
 
 verify octetsOf
-    octetsOf([Val.I32(104), Val.I32(105)], []) => [104, 105]
+    octetsOf([Val.I32(Value.w(104)), Val.I32(Value.w(105))], []) => [104, 105]
 
 fn nthVal(vs: List<Val>) -> Val
     ? "The first value of a list, or an i64 zero."
     match vs
         [v, .._] -> v
-        [] -> Val.I64(0)
+        [] -> Val.I64(Value.w(0))
 
 verify nthVal
-    nthVal([]) => Val.I64(0)
-    nthVal([Val.I64(3)]) => Val.I64(3)
+    nthVal([]) => Val.I64(Value.w(0))
+    nthVal([Val.I64(Value.w(3))]) => Val.I64(Value.w(3))
 
 fn paramsOf(x: Inst, fi: Int) -> List<ValType>
     ? "The parameter types of function fi."
@@ -677,10 +677,10 @@ verify shortestF32
 
 fn spectestGlobals() -> Map<String, Val>
     ? "The globals the spec testsuite's host module provides. A reference result prints as nothing: engines compare references by status only."
-    {"spectest.global_i32" => Val.I32(666), "spectest.global_i64" => Val.I64(666), "spectest.global_f32" => Val.F32(Num.roundF32(666.6)), "spectest.global_f64" => Val.F64(666.6)}
+    {"spectest.global_i32" => Val.I32(Value.w(666)), "spectest.global_i64" => Val.I64(Value.w(666)), "spectest.global_f32" => Val.F32(Num.roundF32(666.6)), "spectest.global_f64" => Val.F64(666.6)}
 
 verify spectestGlobals
-    Map.get(spectestGlobals(), "spectest.global_i32") => Option.Some(Val.I32(666))
+    Map.get(spectestGlobals(), "spectest.global_i32") => Option.Some(Val.I32(Value.w(666)))
 
 fn checkFile(path: String) -> Result<List<Val>, String>
     ? "Decodes and validates a module without running it."

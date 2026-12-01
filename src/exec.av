@@ -214,10 +214,10 @@ fn bare(locals: Vector<Val>, cap: Int, arity: Int) -> Frame
     frame(Vector.fromList([]), Vector.fromList([]), locals, cap, arity)
 
 verify top
-    top(pushAll(bare(Vector.fromList([]), 2, 0), [Val.I32(1), Val.I32(2), Val.I32(3)]), 2) => [Val.I32(3), Val.I32(2)]
+    top(pushAll(bare(Vector.fromList([]), 2, 0), [Val.I32(Value.w(1)), Val.I32(Value.w(2)), Val.I32(Value.w(3))]), 2) => [Val.I32(Value.w(3)), Val.I32(Value.w(2))]
 
 verify setArgs
-    setArgs(Vector.fromList([Val.I32(0), Val.I32(0)]), pushAll(bare(Vector.fromList([]), 4, 0), [Val.I32(1), Val.I32(2)]), 2) => Vector.fromList([Val.I32(1), Val.I32(2)])
+    setArgs(Vector.fromList([Val.I32(Value.w(0)), Val.I32(Value.w(0))]), pushAll(bare(Vector.fromList([]), 4, 0), [Val.I32(Value.w(1)), Val.I32(Value.w(2))]), 2) => Vector.fromList([Val.I32(Value.w(1)), Val.I32(Value.w(2))])
 
 fn vset(v: Vector<Val>, k: Int, a: Val) -> Vector<Val>
     ? "v with slot k replaced; out of range leaves v as it is."
@@ -276,14 +276,14 @@ fn loop(x: Inst, f: Frame, calls: List<Frame>, s: Store, n: Int) -> Outcome
             Instr.LocalGet(k) -> loop(x, push(f, vget(f.locals, k)), calls, s, n + 1)
             Instr.GetGet(a, b) -> loop(x, getGet(f, a, b), calls, s, n + 2)
             Instr.SetGet(a, b) -> loop(x, setGet(f, a, b), calls, s, n + 2)
-            Instr.GetConst(k, c) -> loop(x, adv(adv(pushOnly(pushOnly(f, vget(f.locals, k)), Val.I32(c)))), calls, s, n + 2)
+            Instr.GetConst(k, c) -> loop(x, adv(adv(pushOnly(pushOnly(f, vget(f.locals, k)), Val.I32(Value.w(c))))), calls, s, n + 2)
             Instr.GetIsNull(k) -> loop(x, adv(push(f, boolVal(Value.isNull(vget(f.locals, k))))), calls, s, n + 2)
             Instr.GetField(k, t, fld, e) -> match vget(f.locals, k)
-                Val.Ref(a) -> loop(x, adv(push(f, fieldOf(x, Kompost.get(s.heap, a), t, fld, e))), calls, s, n + 2)
+                Val.Ref(a) -> loop(x, adv(push(f, fieldOf(x, Kompost.get(s.heap, Value.toInt(a)), t, fld, e))), calls, s, n + 2)
                 _ -> loop(x, push(f, vget(f.locals, k)), calls, s, n + 1)
             Instr.IsNullIfNot(t) -> loop(x, isNullIfNot(f, t), calls, s, n + 2)
             Instr.FieldTo(a, t, k, e, b) -> match vget(f.locals, a)
-                Val.Ref(r) -> loop(x, setLocalBy(f, b, fieldOf(x, Kompost.get(s.heap, r), t, k, e), 3), calls, s, n + 3)
+                Val.Ref(r) -> loop(x, setLocalBy(f, b, fieldOf(x, Kompost.get(s.heap, Value.toInt(r)), t, k, e), 3), calls, s, n + 3)
                 _ -> loop(x, push(f, vget(f.locals, a)), calls, s, n + 1)
             Instr.Copy(a, b) -> loop(x, copyLocal(f, a, b), calls, s, n + 2)
             Instr.NullTo(b) -> loop(x, setLocalBy(f, b, Val.Null, 2), calls, s, n + 2)
@@ -308,8 +308,8 @@ fn loop(x: Inst, f: Frame, calls: List<Frame>, s: Store, n: Int) -> Outcome
             Instr.RefCast(nl, h) -> match matches(x, s, at(f, 0), nl, h)
                 true -> loop(x, adv(f), calls, s, n + 1)
                 false -> stamp(Outcome.Trap("cast failure", s), n + 1)
-            Instr.I32Const(c) -> loop(x, push(f, Val.I32(c)), calls, s, n + 1)
-            Instr.I64Const(c) -> loop(x, push(f, Val.I64(c)), calls, s, n + 1)
+            Instr.I32Const(c) -> loop(x, push(f, Val.I32(Value.w(c))), calls, s, n + 1)
+            Instr.I64Const(c) -> loop(x, push(f, Val.I64(Value.w(c))), calls, s, n + 1)
             Instr.LocalSet(k) -> loop(x, setTop(f, k, 1), calls, s, n + 1)
             Instr.LocalTee(k) -> loop(x, setTop(f, k, 0), calls, s, n + 1)
             Instr.Drop -> loop(x, putN(f, 1), calls, s, n + 1)
@@ -365,7 +365,7 @@ fn loop(x: Inst, f: Frame, calls: List<Frame>, s: Store, n: Int) -> Outcome
                     Next.Go(f2, c2, s2) -> loop(x, f2, c2, s2, n + 1)
                     Next.Out(o) -> stamp(o, n + 1)
             Instr.StructGet(t, k, e) -> match at(f, 0)
-                Val.Ref(a) -> loop(x, put1(f, 1, fieldOf(x, Kompost.get(s.heap, a), t, k, e)), calls, s, n + 1)
+                Val.Ref(a) -> loop(x, put1(f, 1, fieldOf(x, Kompost.get(s.heap, Value.toInt(a)), t, k, e)), calls, s, n + 1)
                 _ -> match exec(x, i, f, calls, s)
                     Next.Go(f2, c2, s2) -> loop(x, f2, c2, s2, n + 1)
                     Next.Out(o) -> stamp(o, n + 1)
@@ -384,7 +384,7 @@ fn copyResults(f: Frame, c: Frame, n: Int, k: Int) -> Frame
         false -> copyResults(f, pushOnly(c, vget(f.stack, f.sp - n + k)), n, k + 1)
 
 verify copyResults
-    top(copyResults(pushOnly(pushOnly(bare(Vector.fromList([]), 2, 2), Val.I32(1)), Val.I32(2)), bare(Vector.fromList([]), 2, 0), 2, 0), 2) => [Val.I32(2), Val.I32(1)]
+    top(copyResults(pushOnly(pushOnly(bare(Vector.fromList([]), 2, 2), Val.I32(Value.w(1))), Val.I32(Value.w(2))), bare(Vector.fromList([]), 2, 0), 2, 0), 2) => [Val.I32(Value.w(2)), Val.I32(Value.w(1))]
 
 fn pushAll(f: Frame, vs: List<Val>) -> Frame
     ? "The frame with vs pushed in order, the last on top; the program counter stays."
@@ -447,7 +447,7 @@ fn getGet(f: Frame, a: Int, b: Int) -> Frame
     adv(adv(pushOnly(pushOnly(f, va), vb)))
 
 verify getGet
-    getGet(bare(Vector.fromList([Val.I32(1), Val.I32(2)]), 2, 0), 1, 0).sp => 2
+    getGet(bare(Vector.fromList([Val.I32(Value.w(1)), Val.I32(Value.w(2))]), 2, 0), 1, 0).sp => 2
 
 fn setGet(f: Frame, a: Int, b: Int) -> Frame
     ? "local.set a then local.get b, as one step; b is read before a is written, so the locals stay unshared."
@@ -475,14 +475,14 @@ fn unHotOk(op: Int, a: Val) -> Bool
         _ -> false
 
 verify unHotOk
-    unHotOk(69, Val.I32(0)) => true
-    unHotOk(167, Val.I64(0)) => true
+    unHotOk(69, Val.I32(Value.w(0))) => true
+    unHotOk(167, Val.I64(Value.w(0))) => true
     unHotOk(170, Val.F64(0.0)) => false
 
 fn arrayGetHot(x: Inst, s: Store, r: Val, k: Val, t: Int, e: Int) -> Option<Val>
     ? "array.get when the array is there and the index in bounds; None for the general path, which traps."
     match r
-        Val.Ref(a) -> arrayGetIn(x, Kompost.arr(s.heap, a), idx(k), t, e)
+        Val.Ref(a) -> arrayGetIn(x, Kompost.arr(s.heap, Value.toInt(a)), idx(k), t, e)
         _ -> Option.None
 
 fn arrayGetIn(x: Inst, o: Option<Arr>, k: Int, t: Int, e: Int) -> Option<Val>
@@ -500,7 +500,7 @@ fn arrayElemUnpacked(v: Option<Val>, et: ValType, e: Int) -> Option<Val>
 fn arraySetOk(s: Store, r: Val, k: Val) -> Bool
     ? "Whether array.set will write: the array is there and the index in bounds."
     match r
-        Val.Ref(a) -> idx(k) < arrLen(s, a)
+        Val.Ref(a) -> idx(k) < arrLen(s, Value.toInt(a))
         _ -> false
 
 fn arrLen(s: Store, a: Int) -> Int
@@ -523,7 +523,7 @@ fn arrVals(s: Store, a: Int) -> Arr
 fn arraySetDo(x: Inst, s: Store, r: Val, k: Val, v: Val, t: Int) -> Store
     ? "array.set that arraySetOk accepted."
     match r
-        Val.Ref(a) -> Store.update(s, heap = Kompost.setElem(s.heap, a, idx(k), pack(elemType(x, t), v)))
+        Val.Ref(a) -> Store.update(s, heap = Kompost.setElem(s.heap, Value.toInt(a), idx(k), pack(elemType(x, t), v)))
         _ -> s
 
 fn arrSet(r: Option<Arr>) -> Arr
@@ -545,21 +545,21 @@ fn isI64(v: Val) -> Bool
         _ -> false
 
 verify binHotOk
-    binHotOk(106, Val.I32(1), Val.I32(2)) => true
-    binHotOk(109, Val.I32(1), Val.I32(2)) => false
-    binHotOk(83, Val.I64(1), Val.I64(2)) => true
-    binHotOk(106, Val.I32(1), Val.I64(2)) => false
+    binHotOk(106, Val.I32(Value.w(1)), Val.I32(Value.w(2))) => true
+    binHotOk(109, Val.I32(Value.w(1)), Val.I32(Value.w(2))) => false
+    binHotOk(83, Val.I64(Value.w(1)), Val.I64(Value.w(2))) => true
+    binHotOk(106, Val.I32(Value.w(1)), Val.I64(Value.w(2))) => false
 
 verify isI32
-    isI32(Val.I64(1)) => false
+    isI32(Val.I64(Value.w(1))) => false
 
 verify isI64
-    isI64(Val.I64(1)) => true
+    isI64(Val.I64(Value.w(1))) => true
 
 fn binDo(op: Int, f: Frame) -> Frame
     ? "A binary operation binHotOk accepted, done on the frame: the commonest here, the rest through Num."
     match at(f, 1)
-        Val.I32(a) -> put1(f, 2, binVal(i32Hot(op, a, Value.i32(at(f, 0))), op, at(f, 1), at(f, 0)))
+        Val.I32(a) -> put1(f, 2, binVal(i32Hot(op, Value.toInt(a), Value.i32(at(f, 0))), op, at(f, 1), at(f, 0)))
         _ -> put1(f, 2, binVal(i64Hot(op, Value.i64(at(f, 1)), Value.i64(at(f, 0))), op, at(f, 1), at(f, 0)))
 
 fn binVal(fast: Option<Val>, op: Int, a: Val, b: Val) -> Val
@@ -604,7 +604,7 @@ fn castField(x: Inst, s: Store, f: Frame, a: Int, nl: Bool, h: Int, t: Int, k: I
 fn castFieldVal(x: Inst, s: Store, v: Val, h: Int, t: Int, k: Int, e: Int) -> Option<Val>
     ? "Field k of the struct v refers to, when it is of heap type h."
     match v
-        Val.Ref(r) -> fieldIfMatches(x, s, Kompost.get(s.heap, r), h, t, k, e)
+        Val.Ref(r) -> fieldIfMatches(x, s, Kompost.get(s.heap, Value.toInt(r)), h, t, k, e)
         _ -> Option.None
 
 fn fieldIfMatches(x: Inst, s: Store, o: Obj, h: Int, t: Int, k: Int, e: Int) -> Option<Val>
@@ -619,10 +619,10 @@ fn testIfNot(x: Inst, s: Store, f: Frame, nl: Bool, h: Int, t: Int) -> Frame
     Frame.update(f, pc = pickPc(c, f.pc + 2, t), sp = f.sp - 1)
 
 verify setLocalBy
-    vget(setLocalBy(bare(Vector.fromList([Val.Null]), 1, 0), 0, Val.I32(3), 2).locals, 0) => Val.I32(3)
+    vget(setLocalBy(bare(Vector.fromList([Val.Null]), 1, 0), 0, Val.I32(Value.w(3)), 2).locals, 0) => Val.I32(Value.w(3))
 
 verify copyLocal
-    vget(copyLocal(bare(Vector.fromList([Val.I32(4), Val.Null]), 1, 0), 0, 1).locals, 1) => Val.I32(4)
+    vget(copyLocal(bare(Vector.fromList([Val.I32(Value.w(4)), Val.Null]), 1, 0), 0, 1).locals, 1) => Val.I32(Value.w(4))
 
 verify castFieldVal
     castFieldVal(Inst(m = Ast.emptyModule(), fns = Vector.fromList([]), base = 0, tags = Vector.fromList([]), ga = Vector.fromList([]), ta = Vector.fromList([]), ma = Vector.fromList([]), ea = Vector.fromList([]), da = Vector.fromList([]), flat = true), emptyStore(Ast.emptyModule()), Val.Null, 0, 0, 0, 0) => Option.None
@@ -653,8 +653,8 @@ fn nullTo2(f: Frame, a: Int, b: Int) -> Frame
 fn constVal(k: Int, wide: Bool) -> Val
     ? "An i64 constant when wide, else an i32."
     match wide
-        true -> Val.I64(k)
-        false -> Val.I32(k)
+        true -> Val.I64(Value.w(k))
+        false -> Val.I32(Value.w(k))
 
 fn getBrOnNull(f: Frame, a: Int, t: Int) -> Frame
     ? "local.get a then br_on_null t: to the target when the local is null, else the local pushed and past both. A target that returns runs as the local.get alone, so br_on_null returns."
@@ -670,19 +670,19 @@ fn nullBranch(f: Frame, v: Val, t: Int) -> Frame
         Option.None -> push(f, v)
 
 verify jumpIf
-    jumpIf(pushOnly(bare(Vector.fromList([]), 1, 0), Val.I32(1)), 7).pc => 7
+    jumpIf(pushOnly(bare(Vector.fromList([]), 1, 0), Val.I32(Value.w(1))), 7).pc => 7
 
 verify pushBy
     pushBy(bare(Vector.fromList([]), 1, 0), Val.Null, 3).pc => 3
 
 verify nullTo2
-    nullTo2(bare(Vector.fromList([Val.I32(1), Val.I32(2)]), 1, 0), 0, 1).locals => Vector.fromList([Val.Null, Val.Null])
+    nullTo2(bare(Vector.fromList([Val.I32(Value.w(1)), Val.I32(Value.w(2))]), 1, 0), 0, 1).locals => Vector.fromList([Val.Null, Val.Null])
 
 verify constVal
-    constVal(3, true) => Val.I64(3)
+    constVal(3, true) => Val.I64(Value.w(3))
 
 verify getBrOnNull
-    getBrOnNull(bare(Vector.fromList([Val.I32(1)]), 1, 0), 0, 0).pc => 2
+    getBrOnNull(bare(Vector.fromList([Val.I32(Value.w(1))]), 1, 0), 0, 0).pc => 2
 
 verify nullBranch
     nullBranch(bare(Vector.fromList([]), 1, 0), Val.Null, 0).pc => 1
@@ -694,7 +694,7 @@ fn brOnNullDo(f: Frame, l: Label) -> Frame
         false -> adv(f)
 
 verify brOnNullDo
-    brOnNullDo(pushOnly(bare(Vector.fromList([]), 1, 0), Val.I32(1)), Label(cont = 7, arity = 0, base = 0)).pc => 1
+    brOnNullDo(pushOnly(bare(Vector.fromList([]), 1, 0), Val.I32(Value.w(1))), Label(cont = 7, arity = 0, base = 0)).pc => 1
     brOnNullDo(pushOnly(bare(Vector.fromList([]), 1, 0), Val.Null), Label(cont = 7, arity = 0, base = 0)).pc => 7
 
 // ---- Op2: a binary operation with its operands and its result in place ----
@@ -720,7 +720,7 @@ fn stackOrConst(f: Frame, op: Int, b: Int, k: Int) -> Val
         false -> constOf(op, k)
 
 verify stackOrConst
-    stackOrConst(bare(Vector.fromList([]), 1, 0), 106, -2, 5) => Val.I32(5)
+    stackOrConst(bare(Vector.fromList([]), 1, 0), 106, -2, 5) => Val.I32(Value.w(5))
 
 fn operandA(f: Frame, a: Int, b: Int) -> Val
     ? "The first operand: under the second on the stack, or a local."
@@ -737,8 +737,8 @@ fn popsOf(src: Int) -> Int
 fn constOf(op: Int, k: Int) -> Val
     ? "The constant of an operation, i64 for the i64 operations."
     match isI64Op(op)
-        true -> Val.I64(k)
-        false -> Val.I32(k)
+        true -> Val.I64(Value.w(k))
+        false -> Val.I32(Value.w(k))
 
 fn isI64Op(op: Int) -> Bool
     ? "Whether a binary operation works on i64."
@@ -747,8 +747,8 @@ fn isI64Op(op: Int) -> Bool
 fn binOn(op: Int, va: Val, vb: Val) -> Val
     ? "A non-trapping integer operation on two values."
     match va
-        Val.I32(x) -> binVal(i32Hot(op, x, Value.i32(vb)), op, va, vb)
-        Val.I64(x) -> binVal(i64Hot(op, x, Value.i64(vb)), op, va, vb)
+        Val.I32(x) -> binVal(i32Hot(op, Value.toInt(x), Value.i32(vb)), op, va, vb)
+        Val.I64(x) -> binVal(i64Hot(op, Value.toInt(x), Value.i64(vb)), op, va, vb)
         _ -> Result.withDefault(Num.binary(op, va, vb), Val.Null)
 
 fn outTo(f: Frame, r: Val, pops: Int, out: Int, oa: Int, sk: Int) -> Frame
@@ -773,33 +773,33 @@ fn brIfTaken(f: Frame, t: Int) -> Frame
         Option.None -> f
 
 verify op2
-    op2(bare(Vector.fromList([Val.I32(2), Val.I32(3), Val.Null]), 1, 0), 106, 0, 1, 0, 1, 2, 4).locals => Vector.fromList([Val.I32(2), Val.I32(3), Val.I32(5)])
-    vget(op2(pushOnly(bare(Vector.fromList([]), 2, 0), Val.I64(5)), 125, -1, -2, 2, 0, 0, 2).stack, 0) => Val.I64(3)
-    op2(pushOnly(pushOnly(bare(Vector.fromList([]), 2, 0), Val.I32(1)), Val.I32(2)), 72, -1, -1, 0, 3, 9, 2).pc => 2
+    op2(bare(Vector.fromList([Val.I32(Value.w(2)), Val.I32(Value.w(3)), Val.Null]), 1, 0), 106, 0, 1, 0, 1, 2, 4).locals => Vector.fromList([Val.I32(Value.w(2)), Val.I32(Value.w(3)), Val.I32(Value.w(5))])
+    vget(op2(pushOnly(bare(Vector.fromList([]), 2, 0), Val.I64(Value.w(5))), 125, -1, -2, 2, 0, 0, 2).stack, 0) => Val.I64(Value.w(3))
+    op2(pushOnly(pushOnly(bare(Vector.fromList([]), 2, 0), Val.I32(Value.w(1))), Val.I32(Value.w(2))), 72, -1, -1, 0, 3, 9, 2).pc => 2
 
 verify operandB
-    operandB(bare(Vector.fromList([Val.I32(4)]), 1, 0), 106, 0, 0) => Val.I32(4)
-    operandB(bare(Vector.fromList([]), 1, 0), 124, -2, 7) => Val.I64(7)
+    operandB(bare(Vector.fromList([Val.I32(Value.w(4))]), 1, 0), 106, 0, 0) => Val.I32(Value.w(4))
+    operandB(bare(Vector.fromList([]), 1, 0), 124, -2, 7) => Val.I64(Value.w(7))
 
 verify operandA
-    operandA(pushOnly(pushOnly(bare(Vector.fromList([]), 2, 0), Val.I32(1)), Val.I32(2)), -1, -1) => Val.I32(1)
+    operandA(pushOnly(pushOnly(bare(Vector.fromList([]), 2, 0), Val.I32(Value.w(1))), Val.I32(Value.w(2))), -1, -1) => Val.I32(Value.w(1))
 
 verify popsOf
     popsOf(-2) => 0
 
 verify constOf
-    constOf(106, 1) => Val.I32(1)
+    constOf(106, 1) => Val.I32(Value.w(1))
 
 verify isI64Op
     isI64Op(83) => true
     isI64Op(79) => false
 
 verify binOn
-    binOn(115, Val.I32(6), Val.I32(3)) => Val.I32(5)
-    binOn(134, Val.I64(1), Val.I64(4)) => Val.I64(16)
+    binOn(115, Val.I32(Value.w(6)), Val.I32(Value.w(3))) => Val.I32(Value.w(5))
+    binOn(134, Val.I64(Value.w(1)), Val.I64(Value.w(4))) => Val.I64(Value.w(16))
 
 verify outTo
-    outTo(bare(Vector.fromList([]), 1, 0), Val.I32(0), 0, 3, 8, 2).pc => 8
+    outTo(bare(Vector.fromList([]), 1, 0), Val.I32(Value.w(0)), 0, 3, 8, 2).pc => 8
 
 verify brIfOut
     brIfOut(bare(Vector.fromList([]), 1, 0), false, 0, 0, 3).pc => 3
@@ -814,8 +814,8 @@ fn pickPc(c: Bool, a: Int, b: Int) -> Int
         false -> b
 
 verify ifNot
-    ifNot(pushOnly(bare(Vector.fromList([]), 1, 0), Val.I32(0)), 9).pc => 9
-    ifNot(pushOnly(bare(Vector.fromList([]), 1, 0), Val.I32(1)), 9).pc => 1
+    ifNot(pushOnly(bare(Vector.fromList([]), 1, 0), Val.I32(Value.w(0))), 9).pc => 9
+    ifNot(pushOnly(bare(Vector.fromList([]), 1, 0), Val.I32(Value.w(1))), 9).pc => 1
 
 verify isNullIfNot
     isNullIfNot(pushOnly(bare(Vector.fromList([]), 1, 0), Val.Null), 9).pc => 2
@@ -830,21 +830,21 @@ fn fieldOf(x: Inst, o: Obj, t: Int, k: Int, e: Int) -> Val
 fn i32Hot(op: Int, a: Int, b: Int) -> Option<Val>
     ? "add, sub, the bitwise operations and the comparisons on i32."
     match op
-        106 -> Option.Some(Val.I32(Num.wrap32(a + b)))
-        107 -> Option.Some(Val.I32(Num.wrap32(a - b)))
-        113 -> Option.Some(Val.I32(Bits.and(a, b)))
-        114 -> Option.Some(Val.I32(Bits.or(a, b)))
-        115 -> Option.Some(Val.I32(Bits.xor(a, b)))
+        106 -> Option.Some(Val.I32(Value.w(Num.wrap32(a + b))))
+        107 -> Option.Some(Val.I32(Value.w(Num.wrap32(a - b))))
+        113 -> Option.Some(Val.I32(Value.w(Bits.and(a, b))))
+        114 -> Option.Some(Val.I32(Value.w(Bits.or(a, b))))
+        115 -> Option.Some(Val.I32(Value.w(Bits.xor(a, b))))
         _ -> cmpHot(op, a, b, 70)
 
 fn i64Hot(op: Int, a: Int, b: Int) -> Option<Val>
     ? "add, sub, the bitwise operations and the comparisons on i64."
     match op
-        124 -> Option.Some(Val.I64(Num.wrap64(a + b)))
-        125 -> Option.Some(Val.I64(Num.wrap64(a - b)))
-        131 -> Option.Some(Val.I64(Bits.and(a, b)))
-        132 -> Option.Some(Val.I64(Bits.or(a, b)))
-        133 -> Option.Some(Val.I64(Bits.xor(a, b)))
+        124 -> Option.Some(Val.I64(Value.w(Num.wrap64(a + b))))
+        125 -> Option.Some(Val.I64(Value.w(Num.wrap64(a - b))))
+        131 -> Option.Some(Val.I64(Value.w(Bits.and(a, b))))
+        132 -> Option.Some(Val.I64(Value.w(Bits.or(a, b))))
+        133 -> Option.Some(Val.I64(Value.w(Bits.xor(a, b))))
         _ -> cmpHot(op, a, b, 81)
 
 fn cmpHot(op: Int, a: Int, b: Int, first: Int) -> Option<Val>
@@ -854,13 +854,13 @@ fn cmpHot(op: Int, a: Int, b: Int, first: Int) -> Option<Val>
         false -> Option.None
 
 verify i32Hot
-    i32Hot(106, 2147483647, 1) => Option.Some(Val.I32(-2147483648))
-    i32Hot(73, -1, 0) => Option.Some(Val.I32(0))
+    i32Hot(106, 2147483647, 1) => Option.Some(Val.I32(Value.w(-2147483648)))
+    i32Hot(73, -1, 0) => Option.Some(Val.I32(Value.w(0)))
     i32Hot(108, 2, 3) => Option.None
 
 verify i64Hot
-    i64Hot(124, 1, 2) => Option.Some(Val.I64(3))
-    i64Hot(83, -1, 0) => Option.Some(Val.I32(1))
+    i64Hot(124, 1, 2) => Option.Some(Val.I64(Value.w(3)))
+    i64Hot(83, -1, 0) => Option.Some(Val.I32(Value.w(1)))
 
 verify cmpHot
     cmpHot(80, 1, 2, 70) => Option.None
@@ -890,14 +890,14 @@ fn moveOne(f: Frame, i: Int, back: Int) -> Frame
     Frame.update(f, stack = vset(f.stack, i, v))
 
 verify moveOne
-    vget(moveOne(pushOnly(bare(Vector.fromList([]), 2, 0), Val.I32(7)), 1, 1).stack, 1) => Val.I32(7)
+    vget(moveOne(pushOnly(bare(Vector.fromList([]), 2, 0), Val.I32(Value.w(7))), 1, 1).stack, 1) => Val.I32(Value.w(7))
 
 fn exec(x: Inst, i: Instr, f: Frame, calls: List<Frame>, s: Store) -> Next
     ? "One instruction."
     match i
         Instr.LocalGet(k) -> go(x, push(f, vget(f.locals, k)), calls, s)
-        Instr.I32Const(c) -> go(x, push(f, Val.I32(c)), calls, s)
-        Instr.I64Const(c) -> go(x, push(f, Val.I64(c)), calls, s)
+        Instr.I32Const(c) -> go(x, push(f, Val.I32(Value.w(c))), calls, s)
+        Instr.I64Const(c) -> go(x, push(f, Val.I64(Value.w(c))), calls, s)
         Instr.LocalSet(k) -> localSet(x, f, k, calls, s)
         Instr.LocalTee(k) -> localTee(x, f, k, calls, s)
         Instr.Bin(op) -> binOp(x, op, f, calls, s)
@@ -936,7 +936,7 @@ fn execRest(x: Inst, i: Instr, f: Frame, calls: List<Frame>, s: Store) -> Next
         Instr.GlobalSet(k) -> globalSet(x, f, k, calls, s)
         Instr.F64Const(b) -> go(x, push(f, Num.f64Val(b)), calls, s)
         Instr.F32Const(b) -> go(x, push(f, Num.f32Val(b)), calls, s)
-        Instr.RefFunc(k) -> go(x, push(f, Val.Func(x.base + k)), calls, s)
+        Instr.RefFunc(k) -> go(x, push(f, Val.Func(Value.w(x.base + k))), calls, s)
         Instr.RefEq -> refEq(x, f, calls, s)
         Instr.RefAsNonNull -> refAsNonNull(x, f, calls, s)
         Instr.BrOnNull(d) -> brOnNull(x, f, d, calls, s)
@@ -1103,13 +1103,13 @@ fn thrown(x: Inst, t: Int, vs: List<Val>, r: Next) -> Next
 fn thrownAt(x: Inst, t: Int, vs: List<Val>, r: Val, f: Frame, calls: List<Frame>, s: Store) -> Next
     ? "Unwinds with the exception at its address."
     match r
-        Val.Ref(a) -> unwind(x, f, calls, s, a, t, vs)
+        Val.Ref(a) -> unwind(x, f, calls, s, Value.toInt(a), t, vs)
         _ -> trap("exception not allocated", s)
 
 fn throwRef(x: Inst, f: Frame, calls: List<Frame>, s: Store) -> Next
     ? "throw_ref: throws an exception again."
     match at(f, 0)
-        Val.Ref(a) -> rethrow(x, putN(f, 1), a, Kompost.get(s.heap, a), calls, s)
+        Val.Ref(a) -> rethrow(x, putN(f, 1), Value.toInt(a), Kompost.get(s.heap, Value.toInt(a)), calls, s)
         _ -> trap("null exception reference", s)
 
 fn rethrow(x: Inst, f: Frame, a: Int, o: Obj, calls: List<Frame>, s: Store) -> Next
@@ -1153,13 +1153,13 @@ fn payload(kind: Int, a: Int, vs: List<Val>) -> List<Val>
     ? "What a clause hands on: the values (catch), the values and the exception (catch_ref), nothing (catch_all), the exception (catch_all_ref)."
     match kind
         0 -> vs
-        1 -> List.concat(vs, [Val.Ref(a)])
+        1 -> List.concat(vs, [Val.Ref(Value.w(a))])
         2 -> []
-        _ -> [Val.Ref(a)]
+        _ -> [Val.Ref(Value.w(a))]
 
 verify payload
-    payload(1, 3, [Val.I32(1)]) => [Val.I32(1), Val.Ref(3)]
-    payload(2, 3, [Val.I32(1)]) => []
+    payload(1, 3, [Val.I32(Value.w(1))]) => [Val.I32(Value.w(1)), Val.Ref(Value.w(3))]
+    payload(2, 3, [Val.I32(Value.w(1))]) => []
 
 verify handlerAt
     handlerAt(Inst(m = Ast.emptyModule(), fns = Vector.fromList([]), base = 0, tags = Vector.fromList([]), ga = Vector.fromList([]), ta = Vector.fromList([]), ma = Vector.fromList([]), ea = Vector.fromList([]), da = Vector.fromList([]), flat = true), Vector.fromList([Instr.End, Instr.Handler(0, 5, 0, 1, 7), Instr.Handler(2, 4, 0, 2, 6)]), 2, 3, 1) => Option.Some(Hit(kind = 0, target = 7))
@@ -1207,7 +1207,7 @@ fn setArgsFrom(v: Vector<Val>, f: Frame, n: Int, k: Int) -> Vector<Val>
 fn callRef(x: Inst, t: Int, f: Frame, calls: List<Frame>, s: Store, tail: Bool) -> Next
     ? "call_ref: calls the function reference on top of the stack, of type t."
     match at(f, 0)
-        Val.Func(a) -> callAt(x, t, a, below(f, 1), calls, s, tail)
+        Val.Func(a) -> callAt(x, t, Value.toInt(a), below(f, 1), calls, s, tail)
         _ -> trap("null function reference", s)
 
 fn callAt(x: Inst, t: Int, a: Int, f: Frame, calls: List<Frame>, s: Store, tail: Bool) -> Next
@@ -1235,7 +1235,7 @@ fn callIndirect(x: Inst, t: Int, tb: Int, f: Frame, calls: List<Frame>, s: Store
 fn callEntry(x: Inst, t: Int, e: Option<Val>, f: Frame, calls: List<Frame>, s: Store, tail: Bool) -> Next
     ? "Calls a table entry when it is a function of the right type."
     match e
-        Option.Some(Val.Func(a)) -> callChecked(x, t, a, f, calls, s, tail)
+        Option.Some(Val.Func(a)) -> callChecked(x, t, Value.toInt(a), f, calls, s, tail)
         Option.Some(_) -> trap("uninitialized element", s)
         Option.None -> trap("undefined element", s)
 
@@ -1268,8 +1268,8 @@ fn pick(c: Bool, a: Val, b: Val) -> Val
         false -> b
 
 verify pick
-    pick(true, Val.I32(1), Val.I32(2)) => Val.I32(1)
-    pick(false, Val.I32(1), Val.I32(2)) => Val.I32(2)
+    pick(true, Val.I32(Value.w(1)), Val.I32(Value.w(2))) => Val.I32(Value.w(1))
+    pick(false, Val.I32(Value.w(1)), Val.I32(Value.w(2))) => Val.I32(Value.w(2))
 
 // ---- variables and numbers ----
 
@@ -1287,8 +1287,8 @@ fn setTop(f: Frame, k: Int, pop: Int) -> Frame
     Frame.update(f, pc = f.pc + 1, sp = f.sp - pop, locals = vset(f.locals, k, v))
 
 verify setTop
-    setTop(pushAll(bare(Vector.fromList([Val.I32(0)]), 2, 0), [Val.I32(5)]), 0, 1).locals => Vector.fromList([Val.I32(5)])
-    setTop(pushAll(bare(Vector.fromList([Val.I32(0)]), 2, 0), [Val.I32(5)]), 0, 0).sp => 1
+    setTop(pushAll(bare(Vector.fromList([Val.I32(Value.w(0))]), 2, 0), [Val.I32(Value.w(5))]), 0, 1).locals => Vector.fromList([Val.I32(Value.w(5))])
+    setTop(pushAll(bare(Vector.fromList([Val.I32(Value.w(0))]), 2, 0), [Val.I32(Value.w(5))]), 0, 0).sp => 1
 
 fn globalSet(x: Inst, f: Frame, k: Int, calls: List<Frame>, s: Store) -> Next
     ? "global.set."
@@ -1305,42 +1305,42 @@ fn unOp(x: Inst, op: Int, f: Frame, calls: List<Frame>, s: Store) -> Next
 fn binOp(x: Inst, op: Int, f: Frame, calls: List<Frame>, s: Store) -> Next
     ? "A binary numeric instruction; the common i32 and i64 ones are computed here, without going through Num's dispatch."
     match top(f, 2)
-        [Val.I32(b), Val.I32(a), .._] -> i32Fast(x, op, a, b, 2, f, calls, s)
-        [Val.I64(b), Val.I64(a), .._] -> i64Fast(x, op, a, b, 2, f, calls, s)
+        [Val.I32(b), Val.I32(a), .._] -> i32Fast(x, op, Value.toInt(a), Value.toInt(b), 2, f, calls, s)
+        [Val.I64(b), Val.I64(a), .._] -> i64Fast(x, op, Value.toInt(a), Value.toInt(b), 2, f, calls, s)
         [b, a, .._] -> numResult(x, Num.binary(op, a, b), 2, f, calls, s)
         _ -> underflow(s)
 
 fn i32Fast(x: Inst, op: Int, a: Int, b: Int, popped: Int, f: Frame, calls: List<Frame>, s: Store) -> Next
     ? "add, sub, the bitwise operations and the comparisons on i32."
     match op
-        106 -> go(x, put1(f, popped, Val.I32(Num.wrap32(a + b))), calls, s)
-        107 -> go(x, put1(f, popped, Val.I32(Num.wrap32(a - b))), calls, s)
-        113 -> go(x, put1(f, popped, Val.I32(Bits.and(a, b))), calls, s)
-        114 -> go(x, put1(f, popped, Val.I32(Bits.or(a, b))), calls, s)
-        115 -> go(x, put1(f, popped, Val.I32(Bits.xor(a, b))), calls, s)
+        106 -> go(x, put1(f, popped, Val.I32(Value.w(Num.wrap32(a + b)))), calls, s)
+        107 -> go(x, put1(f, popped, Val.I32(Value.w(Num.wrap32(a - b)))), calls, s)
+        113 -> go(x, put1(f, popped, Val.I32(Value.w(Bits.and(a, b)))), calls, s)
+        114 -> go(x, put1(f, popped, Val.I32(Value.w(Bits.or(a, b)))), calls, s)
+        115 -> go(x, put1(f, popped, Val.I32(Value.w(Bits.xor(a, b)))), calls, s)
         _ -> i32FastCmp(x, op, a, b, popped, f, calls, s)
 
 fn i32FastCmp(x: Inst, op: Int, a: Int, b: Int, popped: Int, f: Frame, calls: List<Frame>, s: Store) -> Next
     ? "The i32 comparisons, or the general path."
     match Bool.and(op >= 70, op <= 79)
         true -> go(x, put1(f, popped, boolVal(Num.icmp(op, a, b))), calls, s)
-        false -> numResult(x, Num.binary(op, Val.I32(a), Val.I32(b)), popped, f, calls, s)
+        false -> numResult(x, Num.binary(op, Val.I32(Value.w(a)), Val.I32(Value.w(b))), popped, f, calls, s)
 
 fn i64Fast(x: Inst, op: Int, a: Int, b: Int, popped: Int, f: Frame, calls: List<Frame>, s: Store) -> Next
     ? "add, sub, the bitwise operations and the comparisons on i64."
     match op
-        124 -> go(x, put1(f, popped, Val.I64(Num.wrap64(a + b))), calls, s)
-        125 -> go(x, put1(f, popped, Val.I64(Num.wrap64(a - b))), calls, s)
-        131 -> go(x, put1(f, popped, Val.I64(Bits.and(a, b))), calls, s)
-        132 -> go(x, put1(f, popped, Val.I64(Bits.or(a, b))), calls, s)
-        133 -> go(x, put1(f, popped, Val.I64(Bits.xor(a, b))), calls, s)
+        124 -> go(x, put1(f, popped, Val.I64(Value.w(Num.wrap64(a + b)))), calls, s)
+        125 -> go(x, put1(f, popped, Val.I64(Value.w(Num.wrap64(a - b)))), calls, s)
+        131 -> go(x, put1(f, popped, Val.I64(Value.w(Bits.and(a, b)))), calls, s)
+        132 -> go(x, put1(f, popped, Val.I64(Value.w(Bits.or(a, b)))), calls, s)
+        133 -> go(x, put1(f, popped, Val.I64(Value.w(Bits.xor(a, b)))), calls, s)
         _ -> i64FastCmp(x, op, a, b, popped, f, calls, s)
 
 fn i64FastCmp(x: Inst, op: Int, a: Int, b: Int, popped: Int, f: Frame, calls: List<Frame>, s: Store) -> Next
     ? "The i64 comparisons, or the general path."
     match Bool.and(op >= 81, op <= 90)
         true -> go(x, put1(f, popped, boolVal(Num.icmp(op, a, b))), calls, s)
-        false -> numResult(x, Num.binary(op, Val.I64(a), Val.I64(b)), popped, f, calls, s)
+        false -> numResult(x, Num.binary(op, Val.I64(Value.w(a)), Val.I64(Value.w(b))), popped, f, calls, s)
 
 fn numResult(x: Inst, r: Result<Val, String>, popped: Int, f: Frame, calls: List<Frame>, s: Store) -> Next
     ? "Pushes a numeric result, or traps."
@@ -1359,12 +1359,12 @@ fn refIsNull(x: Inst, f: Frame, calls: List<Frame>, s: Store) -> Next
 fn boolVal(b: Bool) -> Val
     ? "A Bool as an i32."
     match b
-        true -> Val.I32(1)
-        false -> Val.I32(0)
+        true -> Val.I32(Value.w(1))
+        false -> Val.I32(Value.w(0))
 
 verify boolVal
-    boolVal(true) => Val.I32(1)
-    boolVal(false) => Val.I32(0)
+    boolVal(true) => Val.I32(Value.w(1))
+    boolVal(false) => Val.I32(Value.w(0))
 
 fn refEq(x: Inst, f: Frame, calls: List<Frame>, s: Store) -> Next
     ? "ref.eq: same reference, or both null, or equal i31 values."
@@ -1419,8 +1419,8 @@ fn matches(x: Inst, s: Store, r: Val, nullable: Bool, h: Int) -> Bool
     match r
         Val.Null -> nullable
         Val.I31(_) -> Bool.or(Bool.or(h == -20, h == -17), Bool.or(h == -19, h == -18))
-        Val.Ref(a) -> Bool.or(h == -17, objMatches(x, s, Kompost.get(s.heap, a), h))
-        Val.Func(a) -> Bool.or(h == -16, Bool.and(h >= 0, funcSub(x, s, a, h)))
+        Val.Ref(a) -> Bool.or(h == -17, objMatches(x, s, Kompost.get(s.heap, Value.toInt(a)), h))
+        Val.Func(a) -> Bool.or(h == -16, Bool.and(h >= 0, funcSub(x, s, Value.toInt(a), h)))
         Val.Host(_) -> Bool.or(h == -17, h == -18)
         _ -> false
 
@@ -1516,13 +1516,13 @@ verify isSub
 fn refI31(x: Inst, f: Frame, calls: List<Frame>, s: Store) -> Next
     ? "ref.i31: the low 31 bits of an i32."
     match top(f, 1)
-        [v, .._] -> go(x, put1(f, 1, Val.I31(Bits.low(Value.i32(v), 31))), calls, s)
+        [v, .._] -> go(x, put1(f, 1, Val.I31(Value.w(Bits.low(Value.i32(v), 31)))), calls, s)
         [] -> underflow(s)
 
 fn i31Get(x: Inst, f: Frame, sg: Bool, calls: List<Frame>, s: Store) -> Next
     ? "i31.get_s and i31.get_u."
     match top(f, 1)
-        [Val.I31(v), .._] -> go(x, put1(f, 1, Val.I32(i31Value(v, sg))), calls, s)
+        [Val.I31(v), .._] -> go(x, put1(f, 1, Val.I32(Value.w(i31Value(Value.toInt(v), sg)))), calls, s)
         _ -> trap("null i31 reference", s)
 
 fn i31Value(v: Int, sg: Bool) -> Int
@@ -1540,19 +1540,19 @@ verify i31Value
 fn pack(t: ValType, v: Val) -> Val
     ? "A value as a field of storage type t keeps it: packed fields keep their low bits."
     match t
-        ValType.I8 -> Val.I32(Bits.low(Value.i32(v), 8))
-        ValType.I16 -> Val.I32(Bits.low(Value.i32(v), 16))
+        ValType.I8 -> Val.I32(Value.w(Bits.low(Value.i32(v), 8)))
+        ValType.I16 -> Val.I32(Value.w(Bits.low(Value.i32(v), 16)))
         _ -> v
 
 verify pack
-    pack(ValType.I8, Val.I32(-1)) => Val.I32(255)
-    pack(ValType.I64, Val.I64(-1)) => Val.I64(-1)
+    pack(ValType.I8, Val.I32(Value.w(-1))) => Val.I32(Value.w(255))
+    pack(ValType.I64, Val.I64(Value.w(-1))) => Val.I64(Value.w(-1))
 
 fn unpack(t: ValType, v: Val, e: Int) -> Val
     ? "A packed field read signed (e = 1) or unsigned; other fields as they are."
     match t
-        ValType.I8 -> Val.I32(extIf(Value.i32(v), 8, e))
-        ValType.I16 -> Val.I32(extIf(Value.i32(v), 16, e))
+        ValType.I8 -> Val.I32(Value.w(extIf(Value.i32(v), 8, e)))
+        ValType.I16 -> Val.I32(Value.w(extIf(Value.i32(v), 16, e)))
         _ -> v
 
 fn extIf(v: Int, bits: Int, e: Int) -> Int
@@ -1562,8 +1562,8 @@ fn extIf(v: Int, bits: Int, e: Int) -> Int
         false -> v
 
 verify unpack
-    unpack(ValType.I8, Val.I32(255), 1) => Val.I32(-1)
-    unpack(ValType.I8, Val.I32(255), 2) => Val.I32(255)
+    unpack(ValType.I8, Val.I32(Value.w(255)), 1) => Val.I32(Value.w(-1))
+    unpack(ValType.I8, Val.I32(Value.w(255)), 2) => Val.I32(Value.w(255))
 
 verify extIf
     extIf(32768, 16, 1) => -32768
@@ -1581,7 +1581,7 @@ fn packAllNext(t: ValType, ts: List<ValType>, vs: List<Val>, acc: List<Val>) -> 
         [v, ..rest] -> packAll(ts, rest, List.prepend(pack(t, v), acc))
 
 verify packAll
-    packAll([ValType.I8, ValType.I32], [Val.I32(256), Val.I32(256)], []) => [Val.I32(0), Val.I32(256)]
+    packAll([ValType.I8, ValType.I32], [Val.I32(Value.w(256)), Val.I32(Value.w(256))], []) => [Val.I32(Value.w(0)), Val.I32(Value.w(256))]
 
 verify packAllNext
     packAllNext(ValType.I8, [], [], []) => []
@@ -1593,7 +1593,7 @@ fn defaults(fs: List<ValType>, acc: List<Val>) -> List<Val>
         [t, ..rest] -> defaults(rest, List.prepend(Value.defaultOf(t), acc))
 
 verify defaults
-    defaults([ValType.I32, ValType.Ref(true, -18)], []) => [Val.I32(0), Val.Null]
+    defaults([ValType.I32, ValType.Ref(true, -18)], []) => [Val.I32(Value.w(0)), Val.Null]
 
 fn alloc(x: Inst, f: Frame, popped: Int, o: Obj, arr: Option<Arr>, calls: List<Frame>, s: Store) -> Next
     ? "Puts a new object (and an array's elements) on the heap and pushes a reference to it, composting the heap first when it has grown past its threshold."
@@ -1604,7 +1604,7 @@ fn alloc(x: Inst, f: Frame, popped: Int, o: Obj, arr: Option<Arr>, calls: List<F
 fn place(x: Inst, f: Frame, popped: Int, o: Obj, arr: Option<Arr>, calls: List<Frame>, s: Store) -> Next
     ? "Puts the object at the next address."
     a = Kompost.nextAddr(s.heap)
-    go(x, put1(f, popped, Val.Ref(a)), calls, Store.update(s, heap = Kompost.allocAt(s.heap, a, o, arr)))
+    go(x, put1(f, popped, Val.Ref(Value.w(a))), calls, Store.update(s, heap = Kompost.allocAt(s.heap, a, o, arr)))
 
 fn allocStruct(x: Inst, f: Frame, popped: Int, o: Obj, calls: List<Frame>, s: Store) -> Next
     ? "A new struct."
@@ -1653,7 +1653,7 @@ fn flat(vs: List<Vector<Val>>, acc: List<Val>) -> List<Val>
         [v, ..rest] -> flat(rest, List.concat(List.fromVector(v), acc))
 
 verify flat
-    flat([Vector.fromList([Val.Null]), Vector.fromList([Val.I32(1)])], []) => [Val.I32(1), Val.Null]
+    flat([Vector.fromList([Val.Null]), Vector.fromList([Val.I32(Value.w(1))])], []) => [Val.I32(Value.w(1)), Val.Null]
 
 verify composted
     composted([], Store(globals = Vector.fromList([]), heap = Kompost.empty(), mem = {}, pages = 0, maxPages = 0, memAt = -1, others = {}, tables = Vector.fromList([]), elems = Vector.fromList([]), datas = Vector.fromList([]), gcAt = 0, pinned = [], held = [], steps = 0, mods = {})).gcAt => 65536
@@ -1669,7 +1669,7 @@ fn structNew(x: Inst, f: Frame, t: Int, dflt: Bool, calls: List<Frame>, s: Store
 fn structGet(x: Inst, f: Frame, t: Int, k: Int, e: Int, calls: List<Frame>, s: Store) -> Next
     ? "struct.get, struct.get_s and struct.get_u."
     match top(f, 1)
-        [Val.Ref(a), .._] -> structField(x, f, Kompost.get(s.heap, a), t, k, e, 1, calls, s)
+        [Val.Ref(a), .._] -> structField(x, f, Kompost.get(s.heap, Value.toInt(a)), t, k, e, 1, calls, s)
         _ -> trap("null structure reference", s)
 
 fn structField(x: Inst, f: Frame, o: Obj, t: Int, k: Int, e: Int, popped: Int, calls: List<Frame>, s: Store) -> Next
@@ -1686,7 +1686,7 @@ fn fieldType(x: Inst, t: Int, k: Int) -> ValType
 fn structSet(x: Inst, f: Frame, t: Int, k: Int, calls: List<Frame>, s: Store) -> Next
     ? "struct.set."
     match top(f, 2)
-        [v, Val.Ref(a), .._] -> structWrite(x, f, a, k, pack(fieldType(x, t, k), v), 2, calls, s)
+        [v, Val.Ref(a), .._] -> structWrite(x, f, Value.toInt(a), k, pack(fieldType(x, t, k), v), 2, calls, s)
         _ -> trap("null structure reference", s)
 
 fn structWrite(x: Inst, f: Frame, a: Int, k: Int, v: Val, popped: Int, calls: List<Frame>, s: Store) -> Next
@@ -1742,7 +1742,7 @@ fn packEach(t: ValType, vs: List<Val>, acc: List<Val>) -> List<Val>
         [v, ..rest] -> packEach(t, rest, List.prepend(pack(t, v), acc))
 
 verify packEach
-    packEach(ValType.I8, [Val.I32(257)], []) => [Val.I32(1)]
+    packEach(ValType.I8, [Val.I32(Value.w(257))], []) => [Val.I32(Value.w(1))]
 
 fn bitsOf(t: ValType) -> Int
     ? "The width an array of storage type t is packed at, or zero for unpacked."
@@ -1775,16 +1775,16 @@ verify elemSize
 fn fromRaw(t: ValType, raw: Int) -> Val
     ? "A value of storage type t from its little-endian octets read as unsigned."
     match t
-        ValType.I64 -> Val.I64(Num.wrap64(raw))
+        ValType.I64 -> Val.I64(Value.w(Num.wrap64(raw)))
         ValType.F64 -> Num.f64Val(raw)
         ValType.F32 -> Num.f32Val(raw)
-        ValType.I32 -> Val.I32(Num.wrap32(raw))
-        _ -> Val.I32(raw)
+        ValType.I32 -> Val.I32(Value.w(Num.wrap32(raw)))
+        _ -> Val.I32(Value.w(raw))
 
 verify fromRaw
-    fromRaw(ValType.I32, 4294967295) => Val.I32(-1)
-    fromRaw(ValType.I8, 255) => Val.I32(255)
-    fromRaw(ValType.I64, 1) => Val.I64(1)
+    fromRaw(ValType.I32, 4294967295) => Val.I32(Value.w(-1))
+    fromRaw(ValType.I8, 255) => Val.I32(Value.w(255))
+    fromRaw(ValType.I64, 1) => Val.I64(Value.w(1))
     fromRaw(ValType.F64, 4607182418800017408) => Val.F64(1.0)
 
 fn dataVals(t: ValType, bytes: Vector<Int>, p: Int, n: Int, acc: List<Val>) -> List<Val>
@@ -1795,7 +1795,7 @@ fn dataVals(t: ValType, bytes: Vector<Int>, p: Int, n: Int, acc: List<Val>) -> L
         false -> dataVals(t, bytes, p + sz, n - 1, List.prepend(fromRaw(t, Bin.fixed(bytes, p, sz)), acc))
 
 verify dataVals
-    dataVals(ValType.I16, Vector.fromList([1, 0, 2, 0]), 0, 2, []) => [Val.I32(1), Val.I32(2)]
+    dataVals(ValType.I16, Vector.fromList([1, 0, 2, 0]), 0, 2, []) => [Val.I32(Value.w(1)), Val.I32(Value.w(2))]
 
 fn dataSeg(s: Store, d: Int) -> Vector<Int>
     ? "The octets of data segment d; a dropped one is empty."
@@ -1827,7 +1827,7 @@ fn slice(v: Vector<Val>, p: Int, n: Int) -> List<Val>
     List.take(List.drop(List.fromVector(v), p), n)
 
 verify slice
-    slice(Vector.fromList([Val.I32(1), Val.I32(2), Val.I32(3)]), 1, 1) => [Val.I32(2)]
+    slice(Vector.fromList([Val.I32(Value.w(1)), Val.I32(Value.w(2)), Val.I32(Value.w(3))]), 1, 1) => [Val.I32(Value.w(2))]
 
 fn arrayNewElem(x: Inst, f: Frame, t: Int, e: Int, calls: List<Frame>, s: Store) -> Next
     ? "array.new_elem: n references from element segment e."
@@ -1844,7 +1844,7 @@ fn arrayFromElem(x: Inst, f: Frame, t: Int, seg: Vector<Val>, off: Int, n: Int, 
 fn arrayGet(x: Inst, f: Frame, t: Int, e: Int, calls: List<Frame>, s: Store) -> Next
     ? "array.get, array.get_s and array.get_u."
     match top(f, 2)
-        [k, Val.Ref(a), .._] -> arrayElemAt(x, f, Kompost.arr(s.heap, a), idx(k), elemType(x, t), e, 2, calls, s)
+        [k, Val.Ref(a), .._] -> arrayElemAt(x, f, Kompost.arr(s.heap, Value.toInt(a)), idx(k), elemType(x, t), e, 2, calls, s)
         [_, Val.Null, .._] -> trap("null array reference", s)
         _ -> underflow(s)
 
@@ -1863,7 +1863,7 @@ fn arrayPushAt(x: Inst, f: Frame, v: Option<Val>, et: ValType, e: Int, popped: I
 fn arraySet(x: Inst, f: Frame, t: Int, calls: List<Frame>, s: Store) -> Next
     ? "array.set."
     match top(f, 3)
-        [v, k, Val.Ref(a), .._] -> arrayWrite(x, f, a, idx(k), pack(elemType(x, t), v), 3, calls, s)
+        [v, k, Val.Ref(a), .._] -> arrayWrite(x, f, Value.toInt(a), idx(k), pack(elemType(x, t), v), 3, calls, s)
         [_, _, Val.Null, .._] -> trap("null array reference", s)
         _ -> underflow(s)
 
@@ -1876,7 +1876,7 @@ fn arrayWrite(x: Inst, f: Frame, a: Int, k: Int, v: Val, popped: Int, calls: Lis
 fn arrayLen(x: Inst, f: Frame, calls: List<Frame>, s: Store) -> Next
     ? "array.len."
     match top(f, 1)
-        [Val.Ref(a), .._] -> go(x, put1(f, 1, Val.I32(arrLen(s, a))), calls, s)
+        [Val.Ref(a), .._] -> go(x, put1(f, 1, Val.I32(Value.w(arrLen(s, Value.toInt(a))))), calls, s)
         _ -> trap("null array reference", s)
 
 fn arrayLength(o: Obj) -> Int
@@ -1902,7 +1902,7 @@ fn writeVals(v: Vector<Val>, k: Int, vs: List<Val>) -> Vector<Val>
         [a, ..rest] -> writeVals(vset(v, k, a), k + 1, rest)
 
 verify writeVals
-    writeVals(Vector.fromList([Val.Null, Val.Null]), 1, [Val.I32(5)]) => Vector.fromList([Val.Null, Val.I32(5)])
+    writeVals(Vector.fromList([Val.Null, Val.Null]), 1, [Val.I32(Value.w(5))]) => Vector.fromList([Val.Null, Val.I32(Value.w(5))])
 
 fn repeatVal(v: Val, n: Int, acc: List<Val>) -> List<Val>
     ? "n copies of v."
@@ -1916,7 +1916,7 @@ verify repeatVal
 fn arrayFill(x: Inst, f: Frame, t: Int, calls: List<Frame>, s: Store) -> Next
     ? "array.fill."
     match top(f, 4)
-        [n, v, k, Val.Ref(a), .._] -> arrayPut(x, f, a, idx(k), repeatVal(pack(elemType(x, t), v), idx(n), []), 4, calls, s)
+        [n, v, k, Val.Ref(a), .._] -> arrayPut(x, f, Value.toInt(a), idx(k), repeatVal(pack(elemType(x, t), v), idx(n), []), 4, calls, s)
         [_, _, _, Val.Null, .._] -> trap("null array reference", s)
         _ -> underflow(s)
 
@@ -1929,7 +1929,7 @@ fn arrayPut(x: Inst, f: Frame, a: Int, k: Int, vs: List<Val>, popped: Int, calls
 fn arrayCopy(x: Inst, f: Frame, calls: List<Frame>, s: Store) -> Next
     ? "array.copy: n elements from one array to another, which may be the same one."
     match top(f, 5)
-        [n, si, Val.Ref(src), di, Val.Ref(dst), .._] -> arrayCopyIn(x, f, src, idx(si), dst, idx(di), idx(n), 5, calls, s)
+        [n, si, Val.Ref(src), di, Val.Ref(dst), .._] -> arrayCopyIn(x, f, Value.toInt(src), idx(si), Value.toInt(dst), idx(di), idx(n), 5, calls, s)
         [_, _, _, _, _, .._] -> trap("null array reference", s)
         _ -> underflow(s)
 
@@ -1942,7 +1942,7 @@ fn arrayCopyIn(x: Inst, f: Frame, src: Int, si: Int, dst: Int, di: Int, n: Int, 
 fn arrayInitData(x: Inst, f: Frame, t: Int, d: Int, calls: List<Frame>, s: Store) -> Next
     ? "array.init_data."
     match top(f, 4)
-        [n, so, k, Val.Ref(a), .._] -> arrayInitDataIn(x, f, a, t, dataSeg(s, daddr(x, d)), idx(so), idx(k), idx(n), 4, calls, s)
+        [n, so, k, Val.Ref(a), .._] -> arrayInitDataIn(x, f, Value.toInt(a), t, dataSeg(s, daddr(x, d)), idx(so), idx(k), idx(n), 4, calls, s)
         [_, _, _, Val.Null, .._] -> trap("null array reference", s)
         _ -> underflow(s)
 
@@ -1963,7 +1963,7 @@ fn arrayInitDataRead(x: Inst, f: Frame, a: Int, et: ValType, bytes: Vector<Int>,
 fn arrayInitElem(x: Inst, f: Frame, e: Int, calls: List<Frame>, s: Store) -> Next
     ? "array.init_elem."
     match top(f, 4)
-        [n, so, k, Val.Ref(a), .._] -> arrayInitElemIn(x, f, a, elemSeg(s, eaddr(x, e)), idx(so), idx(k), idx(n), 4, calls, s)
+        [n, so, k, Val.Ref(a), .._] -> arrayInitElemIn(x, f, Value.toInt(a), elemSeg(s, eaddr(x, e)), idx(so), idx(k), idx(n), 4, calls, s)
         [_, _, _, Val.Null, .._] -> trap("null array reference", s)
         _ -> underflow(s)
 
@@ -2024,16 +2024,16 @@ verify withMem
     memBack(Inst(m = Ast.emptyModule(), fns = Vector.fromList([]), base = 0, tags = Vector.fromList([]), ga = Vector.fromList([]), ta = Vector.fromList([]), ma = Vector.fromList([]), ea = Vector.fromList([]), da = Vector.fromList([]), flat = true), withMem(Inst(m = Ast.emptyModule(), fns = Vector.fromList([]), base = 0, tags = Vector.fromList([]), ga = Vector.fromList([]), ta = Vector.fromList([]), ma = Vector.fromList([]), ea = Vector.fromList([]), da = Vector.fromList([]), flat = true), Store.update(emptyStore(Module.update(Ast.emptyModule(), hasMemory = true)), others = {1 => MemState(mem = {}, pages = 3, maxPages = 4)}), 1), 1).pages => 0
 
 fn onMem(x: Inst, k: Int, n: Next) -> Next
-    ? "Puts memory 0 of x back on top after an instruction ran on memory k."
-    match k == 0
-        true -> n
-        false -> backMem(x, n)
-
-fn backMem(x: Inst, n: Next) -> Next
-    ? "Memory 0 of x back on top in the store a step goes on with."
+    ? "Puts memory 0 of x back on top after an instruction ran on memory k. It builds the step it returns even when k is 0, so that exec builds every step it returns and the loop can take the frame and the store out of it rather than clone them."
     match n
-        Next.Go(f, calls, s) -> Next.Go(f, calls, swapTo(s, maddr(x, 0)))
-        Next.Out(o) -> Next.Out(outBack(x, o))
+        Next.Go(f, calls, s) -> Next.Go(f, calls, memBack(x, s, k))
+        Next.Out(o) -> Next.Out(outOn(x, k, o))
+
+fn outOn(x: Inst, k: Int, o: Outcome) -> Outcome
+    ? "As memBack, for a trap or an exception."
+    match k == 0
+        true -> o
+        false -> outBack(x, o)
 
 fn outBack(x: Inst, o: Outcome) -> Outcome
     ? "A trap or an exception carries its store: memory 0 of x goes back on top in it too."
@@ -2042,14 +2042,14 @@ fn outBack(x: Inst, o: Outcome) -> Outcome
         Outcome.Thrown(t, vs, s) -> Outcome.Thrown(t, vs, swapTo(s, maddr(x, 0)))
         _ -> o
 
+verify outOn
+    outOn(Inst(m = Ast.emptyModule(), fns = Vector.fromList([]), base = 0, tags = Vector.fromList([]), ga = Vector.fromList([]), ta = Vector.fromList([]), ma = Vector.fromList([]), ea = Vector.fromList([]), da = Vector.fromList([]), flat = true), 0, Outcome.Trap("x", emptyStore(Ast.emptyModule()))) => Outcome.Trap("x", emptyStore(Ast.emptyModule()))
+
 verify outBack
     outBack(Inst(m = Ast.emptyModule(), fns = Vector.fromList([]), base = 0, tags = Vector.fromList([]), ga = Vector.fromList([]), ta = Vector.fromList([]), ma = Vector.fromList([]), ea = Vector.fromList([]), da = Vector.fromList([]), flat = true), Outcome.Trap("x", emptyStore(Ast.emptyModule()))) => Outcome.Trap("x", emptyStore(Ast.emptyModule()))
 
 verify onMem
     onMem(Inst(m = Ast.emptyModule(), fns = Vector.fromList([]), base = 0, tags = Vector.fromList([]), ga = Vector.fromList([]), ta = Vector.fromList([]), ma = Vector.fromList([]), ea = Vector.fromList([]), da = Vector.fromList([]), flat = true), 0, Next.Out(Outcome.Trap("x", emptyStore(Ast.emptyModule())))) => Next.Out(Outcome.Trap("x", emptyStore(Ast.emptyModule())))
-
-verify backMem
-    backMem(Inst(m = Ast.emptyModule(), fns = Vector.fromList([]), base = 0, tags = Vector.fromList([]), ga = Vector.fromList([]), ta = Vector.fromList([]), ma = Vector.fromList([]), ea = Vector.fromList([]), da = Vector.fromList([]), flat = true), Next.Out(Outcome.Trap("x", emptyStore(Ast.emptyModule())))) => Next.Out(Outcome.Trap("x", emptyStore(Ast.emptyModule())))
 
 fn memorySize(x: Inst, f: Frame, wide: Bool, calls: List<Frame>, s: Store) -> Next
     ? "memory.size."
@@ -2080,21 +2080,21 @@ fn copyInto(x: Inst, f: Frame, dm: Int, d: Int, bs: List<Int>, n: Int, calls: Li
 fn idx(v: Val) -> Int
     ? "An address, index or count as an unsigned number: i64 for 64-bit memories and tables, i32 otherwise."
     match v
-        Val.I64(n) -> Num.u64(n)
+        Val.I64(n) -> Num.u64(Value.toInt(n))
         _ -> Num.u32(Value.i32(v))
 
 verify idx
-    idx(Val.I32(-1)) => 4294967295
-    idx(Val.I64(-1)) => 18446744073709551615
+    idx(Val.I32(Value.w(-1))) => 4294967295
+    idx(Val.I64(Value.w(-1))) => 18446744073709551615
 
 fn sized(wide: Bool, n: Int) -> Val
     ? "A size or grow result as an i64 for a 64-bit memory or table, else an i32."
     match wide
-        true -> Val.I64(n)
-        false -> Val.I32(n)
+        true -> Val.I64(Value.w(n))
+        false -> Val.I32(Value.w(n))
 
 verify sized
-    sized(true, -1) => Val.I64(-1)
+    sized(true, -1) => Val.I64(Value.w(-1))
 
 fn memBytes(s: Store) -> Int
     ? "The size of linear memory in octets."
@@ -2123,24 +2123,24 @@ verify loadSize
 fn loadVal(op: Int, raw: Int) -> Val
     ? "The value a load pushes from the unsigned number its octets read as."
     match op
-        40 -> Val.I32(Num.wrap32(raw))
-        41 -> Val.I64(Num.wrap64(raw))
+        40 -> Val.I32(Value.w(Num.wrap32(raw)))
+        41 -> Val.I64(Value.w(Num.wrap64(raw)))
         42 -> Num.f32Val(raw)
         43 -> Num.f64Val(raw)
-        44 -> Val.I32(Num.ext(raw, 8))
-        46 -> Val.I32(Num.ext(raw, 16))
-        48 -> Val.I64(Num.ext(raw, 8))
-        49 -> Val.I64(raw)
-        50 -> Val.I64(Num.ext(raw, 16))
-        51 -> Val.I64(raw)
-        52 -> Val.I64(Num.ext(raw, 32))
-        53 -> Val.I64(raw)
-        _ -> Val.I32(raw)
+        44 -> Val.I32(Value.w(Num.ext(raw, 8)))
+        46 -> Val.I32(Value.w(Num.ext(raw, 16)))
+        48 -> Val.I64(Value.w(Num.ext(raw, 8)))
+        49 -> Val.I64(Value.w(raw))
+        50 -> Val.I64(Value.w(Num.ext(raw, 16)))
+        51 -> Val.I64(Value.w(raw))
+        52 -> Val.I64(Value.w(Num.ext(raw, 32)))
+        53 -> Val.I64(Value.w(raw))
+        _ -> Val.I32(Value.w(raw))
 
 verify loadVal
-    loadVal(44, 255) => Val.I32(-1)
-    loadVal(45, 255) => Val.I32(255)
-    loadVal(52, 4294967295) => Val.I64(-1)
+    loadVal(44, 255) => Val.I32(Value.w(-1))
+    loadVal(45, 255) => Val.I32(Value.w(255))
+    loadVal(52, 4294967295) => Val.I64(Value.w(-1))
     loadVal(42, 1065353216) => Val.F32(1.0)
 
 fn load(x: Inst, f: Frame, op: Int, off: Int, calls: List<Frame>, s: Store) -> Next
@@ -2182,7 +2182,7 @@ fn storeBits(v: Val) -> Int
         _ -> Value.i32(v)
 
 verify storeBits
-    storeBits(Val.I32(-1)) => -1
+    storeBits(Val.I32(Value.w(-1))) => -1
     storeBits(Val.F64(1.0)) => 4607182418800017408
     storeBits(Val.F32(1.0)) => 1065353216
 
@@ -3349,7 +3349,7 @@ verify heldRoots
     heldRoots([], []) => []
 
 verify suspended
-    suspended(blankStore(), Machine(frame = bare(Vector.fromList([Val.Ref(1)]), 1, 0), calls = [], store = blankStore()), [Val.I32(2)]).pinned => [Val.I32(2)]
+    suspended(blankStore(), Machine(frame = bare(Vector.fromList([Val.Ref(Value.w(1))]), 1, 0), calls = [], store = blankStore()), [Val.I32(Value.w(2))]).pinned => [Val.I32(Value.w(2))]
 
 fn machineRoots(mach: Machine) -> List<Val>
     ? "The values a suspended machine holds outside the heap, for the host to pin while it calls back into the guest."
